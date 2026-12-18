@@ -1,0 +1,342 @@
+/* Phone map screen v2, stage 1b (docs/specs/phone-app-v2.md; src/phone-v2.js): tab bar and the brand colour.
+   Everything below applies at 600 px and under and only while the module has set body.ph2,
+   so desktop and tablet (601 px and up) keep today's layout. One chrome language, from the
+   tokens in src/style.css: white and mist surfaces, ink text, the brand colour for the selected and the
+   primary, charcoal glass for the tab bar. No red text under 14 px on white. */
+
+/* the Offline group of the Menu exists for phones only; the pack's entry sits in "Display" elsewhere */
+.tools-group[data-group='offline'] { display: none; }
+
+@media (max-width: 600px) {
+  body.ph2 {
+    /* --sa-* are the HUD's insets (src/hud.css, which the check script also overrides) */
+    --ph-t: var(--sa-t, env(safe-area-inset-top, 0px));
+    --ph-b: var(--sa-b, env(safe-area-inset-bottom, 0px));
+    --ph-l: var(--sa-l, env(safe-area-inset-left, 0px));
+    --ph-r: var(--sa-r, env(safe-area-inset-right, 0px));
+    /* the tab bar, and what sits on the bottom edge (phone-v2.js writes the real heights) */
+    --ph-tabs-h: calc(68px + var(--ph-b));
+    --ph-sheet-h: var(--ph-tabs-h);
+    --ph-edge: rgba(26, 26, 26, 0.14);
+    --ph-lift: 0 3px 10px rgba(26, 18, 18, 0.22);
+  }
+
+  /* ---------------------------------------------------------- top: tile, search, weather chip, and the column */
+  html body.ph2 .topbar { top: calc(var(--ph-t) + 10px); left: calc(10px + var(--ph-l)); right: calc(10px + var(--ph-r)); display: flex; align-items: center; gap: 8px; height: auto; padding: 0; }
+  html body.ph2 .topbar .modes,
+  html body.ph2 .topbar .life-break,
+  html body.ph2 .topbar .life-badge,
+  html body.ph2 #tools-toggle { display: none !important; }
+  html body.ph2 .brand { flex: none; margin: 0; pointer-events: auto; text-shadow: none; }
+  html body.ph2 .brand-tile { width: 44px; height: 44px; padding: 5px; cursor: pointer; }
+  html body.ph2 .brand-tile:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  html body.ph2 .brand-tile[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--brand-primary), var(--ph-lift); }
+
+  /* the search pill: the real #search, as the first thing on the map */
+  html body.ph2 .topbar > .search { flex: 1 1 auto; min-width: 0; order: 1; height: 44px; margin: 0; padding: 0 14px; gap: 10px; color: var(--ink); background: var(--paper); border-radius: 22px; box-shadow: var(--ph-lift); }
+  html body.ph2 .search-icon { stroke: var(--ink); }
+  html body.ph2 .search-input { font-size: 16px; }
+  html body.ph2 .search-input::placeholder { color: var(--granite); opacity: 1; }
+  /* open: the whole screen, under the status bar */
+  html body.ph2.is-search-open .topbar > .search {
+    position: fixed; inset: 0; z-index: 12; height: auto; padding: var(--ph-t) calc(6px + var(--ph-r)) 0 calc(16px + var(--ph-l)); border-radius: 0; box-shadow: none;
+    display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: 60px minmax(0, 1fr); align-items: center; gap: 0 10px;
+  }
+  html body.ph2.is-search-open .search-panel { position: static; grid-column: 1 / -1; align-self: stretch; width: auto; max-height: none; margin: 0 -6px 0 -16px; padding: 4px 8px calc(16px + var(--ph-b)); overflow-y: auto; border-top: 1px solid var(--line-c); border-radius: 0; box-shadow: none; background: transparent; }
+  html body.ph2.is-search-open .search-close { color: var(--ink); }
+  html body.ph2 .search-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 8px 4px; }
+  html body.ph2 .search-chip { min-height: 44px; padding: 0 16px; font: 600 14px/1 var(--sans); color: var(--ink); background: var(--mist); border: 0; }
+  html body.ph2 .search-chip[aria-pressed='true'] { color: #fff; background: var(--brand-primary); }
+  html body.ph2 .search-opt { min-height: 44px; }
+  html body.ph2 .search-group-title, html body.ph2 .search-badge { font-size: 12px; }
+
+  /* the weather chip: the time and weather button, next to the search */
+  html body.ph2 .topbar > .atmo-btn {
+    order: 2; flex: none; display: inline-flex; align-items: center; justify-content: center; flex-direction: row; gap: 6px;
+    width: auto; min-width: 44px; height: 44px; margin: 0; padding: 0 14px; color: var(--ink); background: var(--mist);
+    border: 0; border-radius: 22px; box-shadow: var(--ph-lift); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  html body.ph2 .topbar > .atmo-btn:hover { background: var(--paper); }
+  html body.ph2 .topbar > .atmo-btn[aria-expanded='true'] { color: #fff; background: var(--brand-primary); }
+  html body.ph2 .atmo-btn > svg:not(.ph-ico) { display: none; }
+  html body.ph2 .atmo-btn .ph-ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  html body.ph2 .ph-temp { font: 700 15px/1 var(--sans); font-variant-numeric: tabular-nums; color: inherit; }
+  html body.ph2 .ph-temp:empty { display: none; }
+
+  /* the right column: cinema, layers, compass, under the top row */
+  .ph-col { position: absolute; top: 54px; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+  .ph-col > * { pointer-events: auto; }
+  html body.ph2 .ph-col > .hbtn,
+  html body.ph2 .ph-col > .ls-open,
+  html body.ph2 .ph-col > .compass {
+    display: inline-flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px;
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 0;
+    color: var(--ink); background: var(--paper); border: 1px solid var(--ph-edge); border-radius: 22px;
+    box-shadow: var(--ph-lift); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  html body.ph2 .ph-col > .hbtn:hover,
+  html body.ph2 .ph-col > .ls-open:hover,
+  html body.ph2 .ph-col > .compass:hover { color: var(--ink); background: var(--mist); }
+  html body.ph2 .ph-col > .ls-open[aria-expanded='true'] { color: #fff; background: var(--brand-primary); border-color: var(--brand-primary); }
+  html body.ph2 .ph-col .ph-ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  html body.ph2 #cinema-toggle .hbtn-label { display: none; }
+  html body.ph2 #locate-btn .hbtn-label { display: none; }
+  html body.ph2 #locate-btn svg { width: 20px; height: 20px; }
+  html body.ph2 #locate-btn.is-on { color: #fff; background: var(--brand-primary); border-color: var(--brand-primary); }
+  html body.ph2 #cinema-toggle svg { width: 16px; height: 16px; fill: currentColor; }
+  html body.ph2 .ph-col > .mode-btn { background: var(--paper); color: var(--ink); }
+  /* the compass: letter at 12 px, the arrows a little smaller to make room */
+  html body.ph2 .compass-ring { stroke: rgba(26, 26, 26, 0.28); }
+  html body.ph2 .compass-n { fill: var(--brand-primary); }
+  html body.ph2 .compass-s { fill: #b5aea5; }
+  html body.ph2 .compass-letter { font-size: 12px; fill: var(--ink); }
+  html body.ph2 .compass-n, html body.ph2 .compass-s { transform-box: view-box; transform-origin: 22px 22px; transform: scale(0.8); }
+
+  /* ---------------------------------------------------------- the tab bar */
+  .ph-tabs {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px;
+    padding: 8px calc(10px + var(--ph-r)) calc(8px + var(--ph-b)) calc(10px + var(--ph-l));
+    background: var(--charcoal-glass); backdrop-filter: blur(14px) saturate(120%); -webkit-backdrop-filter: blur(14px) saturate(120%);
+  }
+  .ph-tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    min-width: 44px; min-height: 52px; margin: 0; padding: 4px 2px;
+    font: 600 12px/1 var(--sans); color: var(--mist); background: transparent; border: 0; border-radius: 26px; cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .ph-tab:hover { background: rgba(255, 255, 255, 0.12); }
+  .ph-tab[aria-current='page'] { color: var(--brand-on-primary); background: var(--brand-primary); }
+  .ph-tab:active { background: var(--brand-primary-press); }
+  .ph-tab:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+  .ph-tab:disabled { opacity: 0.45; cursor: default; }
+  .ph-tab[hidden] { display: none; }
+  .ph-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-tab-ico { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .ph-tab[data-state='saved'] .ph-tab-ico { stroke-width: 2.2; }
+  .ph-tab[data-state='downloading'] .ph-tab-ico { width: 24px; height: 24px; padding: 5px; border-radius: 50%; background: conic-gradient(var(--brand-primary) calc(var(--pct, 0) * 1%), rgba(255, 255, 255, 0.25) 0); box-shadow: inset 0 0 0 3px #3a3a3a; }
+  body.ph2:is(.is-walk, .is-cinema, .is-story, .is-game, .is-quest) :is(.ph-tabs, .ph-daily) { display: none; }
+
+  /* ---------------------------------------------------------- the daily place, above the tab bar */
+  .ph-daily {
+    position: absolute; z-index: 2; left: calc(10px + var(--ph-l)); right: calc(10px + var(--ph-r)); bottom: calc(var(--ph-tabs-h) + 10px);
+    display: flex; align-items: stretch; gap: 12px; padding: 10px; color: var(--ink); background: var(--paper); border-radius: 20px; box-shadow: var(--shadow-c);
+  }
+  .ph-daily[hidden] { display: none; }
+  body.ph2-covered .ph-daily { display: none; }
+  .ph-daily-img { flex: none; width: 92px; align-self: stretch; min-height: 92px; object-fit: cover; border-radius: 12px; background: var(--mist); cursor: pointer; }
+  .ph-daily-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+  .ph-daily-eyebrow { margin: 0; font: 500 13px/1.3 var(--sans); color: var(--granite); }
+  .ph-daily-name { display: flex; align-items: center; min-height: 44px; margin: 0; padding: 0; font: 700 20px/1.15 var(--sans); color: var(--ink); text-align: left; background: none; border: 0; cursor: pointer; }
+  .ph-daily-name:focus-visible, .ph-daily-go:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .ph-daily-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; font: 700 16px/1 var(--sans); color: #fff; text-decoration: none; background: var(--brand-primary); border-radius: 22px; }
+  .ph-daily-go:hover, .ph-daily-go:active { background: var(--brand-primary-press); }
+
+  /* ---------------------------------------------------------- the lists sheet: Discover, Places, Routes */
+  html body.ph2 .side {
+    left: 0; right: 0; bottom: 0; top: auto; width: auto; z-index: 5;
+    height: max(50vh, calc(300px + var(--ph-b))); height: max(50dvh, calc(300px + var(--ph-b))); min-height: 0; padding: 0 0 var(--ph-b);
+    display: flex; flex-direction: column; overflow: hidden;
+    color: var(--ink); background: var(--paper); border-radius: 16px 16px 0 0;
+    backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 -6px 24px rgba(26, 18, 18, 0.28);
+    --text: var(--ink); --text-2: #4a453f; --text-3: var(--granite); --gold: var(--brand-primary); --gold-soft: rgba(var(--brand-primary-rgb), 0.1); --line: var(--line-c);
+    scrollbar-color: rgba(26, 26, 26, 0.25) transparent;
+    transform: none; opacity: 1; visibility: visible;
+    transition: height 0.26s cubic-bezier(0.2, 0.7, 0.1, 1), transform 0.28s cubic-bezier(0.2, 0.7, 0.1, 1), visibility 0s;
+  }
+  html body.ph2 .side[data-detent='full'] { height: calc(100vh - var(--ph-t) - 8px); height: calc(100dvh - var(--ph-t) - 8px); }
+  html body.ph2 .side[data-detent='closed'] { transform: translateY(105%); visibility: hidden; transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.1, 1), visibility 0s linear 0.28s; }
+  html body.ph2 .side.is-dragging { transition: none; }
+  /* a full sheet reaches the top: the tile and the column step aside */
+  html body.ph2:has(.side[data-detent='full']) .brand,
+  html body.ph2:has(.side[data-detent='full']) .ph-col { visibility: hidden; }
+  .ph-grab { position: relative; flex: none; height: 44px; margin-right: 52px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .ph-grab::before { content: ''; position: absolute; left: calc(50% + 26px); top: 10px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: #c9c3bb; }
+  .ph-sheet-x { position: absolute; z-index: 1; top: 2px; right: 6px; width: 44px; height: 44px; padding: 0; font-size: 28px; line-height: 1; color: var(--ink); background: none; border: 0; border-radius: 22px; cursor: pointer; }
+  .ph-sheet-x:hover { background: var(--mist); }
+  .ph-sheet-x:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+  .ph-act-ico, .ph-quest-link .ph-ico { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .ph-act-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* the switch: Discover · Places · Routes */
+  html body.ph2 .side-switch { flex: none; margin: 0 12px; padding: 3px; gap: 2px; background: var(--mist); border: 0; border-radius: 12px; }
+  html body.ph2 .side-switch [role='tab'] { min-height: 44px; margin: 0; padding: 0 8px; font: 700 14px/1 var(--sans); color: var(--granite); background: transparent; border: 0; border-radius: 9px; }
+  html body.ph2 .side-switch [role='tab'][aria-selected='true'] { color: var(--ink); background: var(--paper); box-shadow: 0 1px 4px rgba(26, 18, 18, 0.18); }
+  html body.ph2 .side-view { margin-top: 4px; }
+
+  /* the lists on the white sheet */
+  html body.ph2 .chips { flex-wrap: nowrap; overflow-x: auto; padding: 6px 12px; border-bottom: 1px solid var(--line-c); scrollbar-width: none; }
+  html body.ph2 .chip { flex: none; min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 13px; color: var(--ink); border-color: var(--line-c); background: var(--paper); }
+  html body.ph2 .chip[aria-pressed='true'] { color: var(--ink); font-weight: 700; background: var(--paper); border-color: var(--brand-primary); box-shadow: inset 0 0 0 1px var(--brand-primary); }
+  html body.ph2 .chip[aria-pressed='false'] { color: var(--granite); }
+  html body.ph2 .place { min-height: 44px; align-items: center; }
+  html body.ph2 .place-tag { font-size: 12px; }
+  html body.ph2 .place:hover, html body.ph2 .route-item:hover { background: var(--mist); }
+  html body.ph2 .place.is-active { color: var(--bordeaux); border-left-color: var(--brand-primary); background: var(--mist); }
+  html body.ph2 .place.is-active .place-tag { color: var(--bordeaux); }
+  html body.ph2 .route-item { min-height: 44px; }
+  html body.ph2 .route-item.is-active { color: var(--bordeaux); }
+  html body.ph2 .route-meta { color: var(--bordeaux); }
+  html body.ph2 .places, html body.ph2 .routes { scrollbar-color: rgba(26, 26, 26, 0.25) transparent; }
+  .ph-quest-link { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); min-height: 44px; margin: 6px 12px 0; padding: 0 12px; font: 600 14px/1 var(--sans); color: var(--bordeaux); background: var(--mist); border: 0; border-radius: 12px; cursor: pointer; }
+  .ph-quest-link:hover { background: #e8e3dc; }
+  /* Discover on the white sheet */
+  html body.ph2 .discover-intro { color: #4a453f; }
+  html body.ph2 .discover-hero { border: 1px solid var(--line-c); box-shadow: 0 2px 10px rgba(26, 18, 18, 0.1); }
+  html body.ph2 .discover-eyebrow, html body.ph2 .discover-credit, html body.ph2 .discover-note, html body.ph2 .discover-hours, html body.ph2 .discover-credit a { font-size: 12px; }
+  html body.ph2 .discover-section { border-top-color: var(--line-c); }
+  html body.ph2 .discover-heading, html body.ph2 .discover-poi-name { color: var(--bordeaux); }
+  html body.ph2 .discover-note, html body.ph2 .discover-hours, html body.ph2 .discover-agenda .discover-description { color: #4a453f; }
+  html body.ph2 .discover-text-button { color: var(--bordeaux); }
+  html body.ph2 .discover-remove { color: var(--bordeaux); border-color: var(--line-c); }
+  html body.ph2 .discover-poi, html body.ph2 .discover-news-item { border-bottom-color: var(--line-c); }
+  html body.ph2 .discover-news-item > a { color: var(--bordeaux); }
+  html body.ph2 .discover-link { display: inline-flex; align-items: center; min-height: 44px; }
+  html body.ph2 .discover-link.is-walk { padding: 0 16px; font-size: 14px; font-weight: 600; color: #fff; text-decoration: none; background: var(--brand-primary); border-radius: 22px; }
+  html body.ph2 .discover :focus-visible { outline-color: var(--brand-primary); }
+
+  /* ---------------------------------------------------------- one panel at a time: the scrim */
+  .ph-scrim { position: absolute; inset: 0; z-index: 3; background: rgba(26, 26, 26, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  body.ph2-scrim .ph-scrim { opacity: 1; pointer-events: auto; }
+
+  /* ---------------------------------------------------------- the Menu */
+  html body.ph2 .tools-group[data-group='atmosphere'] { display: none; }
+  html body.ph2 .tools-group[data-group='offline'] { display: flex; }
+  html body.ph2 .tools-group[data-group='offline']:not(:has(#offline-open)) { display: none; }
+  html body.ph2 #quest-toggle, html body.ph2 #calendar-toggle { display: none; }
+  html body.ph2:not(.ph2-perf) #quality-switch { display: none; }
+  html body.ph2 .tools-sheet .tool { min-height: 44px; }
+  html body.ph2 .tools-sheet .language { min-height: 44px; }
+  html body.ph2 .tools-sheet .scale-switch button { min-height: 44px; padding: 0 4px; }
+  html body.ph2 .tools-close { width: 44px; height: 44px; }
+  html body.ph2 .tools-group-title { font-size: 12px; }
+  html body.ph2 .tools-sheet .tool[aria-expanded='true'], html body.ph2 .tools-sheet .tool[aria-pressed='true'] { color: var(--bordeaux); }
+
+  /* time and weather, and the layers panel (both are .atmo sheets) */
+  html body.ph2 .atmo-close { width: 44px; height: 44px; margin-right: -10px; }
+  html body.ph2 .atmo-opt { min-height: 44px; }
+  html body.ph2 .atmo-h { font-size: 12px; }
+  .ph-atmo-live { margin: 0 0 2px; white-space: pre-line; font: 500 13.5px/1.35 var(--sans); color: var(--mut); }
+
+  /* ---------------------------------------------------------- the offline panel */
+  html body.ph2 .pk {
+    left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 86vh; max-height: 86dvh; transform: none;
+    padding: 14px 18px calc(14px + var(--ph-b)); color: var(--ink); background: var(--paper); border: 0; border-radius: 16px 16px 0 0;
+    box-shadow: 0 -14px 34px rgba(26, 18, 18, 0.4); backdrop-filter: none; -webkit-backdrop-filter: none;
+    --text: var(--ink); --text-2: #4a453f; --text-3: var(--granite); --gold: var(--brand-primary); --line: var(--line-c);
+  }
+  html body.ph2 .pk-offer { color: var(--bordeaux); }
+  html body.ph2 .pk-list input { accent-color: var(--brand-primary); }
+  html body.ph2 .pk-done { color: var(--moss); font-size: 13px; }
+  html body.ph2 .pk-bar { background: var(--mist); }
+  html body.ph2 .pk-bar i { background: var(--brand-primary); }
+  html body.ph2 .pk-btn { color: var(--bordeaux); border-color: var(--line-c); }
+  html body.ph2 .pk-btn.is-main { color: #fff; background: var(--brand-primary); border-color: var(--brand-primary); }
+  html body.ph2 .pk-btn:focus-visible, html body.ph2 .pk-x:focus-visible, html body.ph2 .pk input:focus-visible { outline-color: var(--brand-primary); }
+
+  /* ---------------------------------------------------------- the load line, the scale, the toast */
+  html body.ph2 .load-status {
+    top: auto !important; bottom: var(--ph-sheet-h); left: 0; right: 0; width: auto !important; max-width: none; transform: none;
+    min-height: 28px; padding: 2px 12px; border-radius: 0; justify-content: flex-start; font-size: 12px; z-index: 3;
+  }
+  html body.ph2 .load-status[data-state='done'] { display: none; }
+  html body.ph2 .load-status[data-state='failed'] { min-height: 52px; padding: 4px 8px 4px 12px; flex-wrap: nowrap; }
+  html body.ph2 .load-status[data-state='failed'] .ls-text { flex: 1 1 auto; white-space: normal; }
+  html body.ph2 .ls-retry { height: 44px; min-width: 44px; border-radius: 22px; }
+  html body.ph2 .instruments { left: calc(64px + var(--ph-l)) !important; right: auto !important; bottom: calc(var(--ph-sheet-h) + 12px) !important; }
+  html body.ph2 .scalebar-label { font-size: 12px; }
+  html body.ph2 .toast { bottom: calc(var(--ph-sheet-h) + 12px) !important; }
+
+  /* ---------------------------------------------------------- the credit: an info button */
+  .ph-info {
+    position: absolute; z-index: 2; left: calc(10px + var(--ph-l)); bottom: calc(var(--ph-sheet-h) + 10px);
+    display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
+    color: var(--ink); background: var(--paper); border: 1px solid var(--ph-edge); border-radius: 22px; box-shadow: var(--ph-lift); cursor: pointer;
+  }
+  .ph-info .ph-ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+  body.ph2.ph2-info-open .ph-info { color: #fff; background: var(--brand-primary); }
+  body.ph2:is(.is-walk, .is-cinema, .is-story, .is-game, .is-quest, .is-intro) .ph-info { display: none; }
+  html body.ph2:not(.is-walk):not(.is-cinema):not(.is-story):not(.is-game):not(.is-quest) .attribution {
+    left: calc(10px + var(--ph-l)); right: auto; bottom: calc(var(--ph-sheet-h) + 62px) !important;
+    display: none; flex-direction: column; align-items: stretch; max-width: calc(100vw - 20px); padding: 4px 6px;
+    font-size: 0; white-space: normal; overflow: visible; color: var(--ink);
+    background: var(--paper); border: 1px solid var(--ph-edge); border-radius: 12px; box-shadow: var(--shadow-c);
+  }
+  html body.ph2.ph2-info-open:not(.is-walk):not(.is-cinema):not(.is-story):not(.is-game):not(.is-quest) .attribution { display: flex; }
+  html body.ph2:not(.is-walk):not(.is-cinema):not(.is-story):not(.is-game):not(.is-quest) .attribution a { display: flex; align-items: center; min-height: 44px; padding: 0 10px; font: 500 14px/1.2 var(--sans); color: var(--bordeaux); text-decoration: underline; text-underline-offset: 3px; }
+  html body.ph2:not(.is-walk):not(.is-cinema):not(.is-story):not(.is-game):not(.is-quest) .attribution .credit-wide { display: contents; }
+
+  /* ---------------------------------------------------------- the place card, above the tab bar */
+  html body.ph2.is-callout .callout { bottom: calc(var(--ph-tabs-h) + 10px); left: calc(10px + var(--ph-l)); right: calc(10px + var(--ph-r)); }
+  html body.ph2 .callout-acts { flex-wrap: wrap; }
+  html body.ph2 .callout-acts .btn-primary, html body.ph2 .callout-acts .btn-ghost { min-height: 44px; height: 44px; }
+  html body.ph2 .callout-acts #callout-walk { flex: 1 1 100%; }
+  html body.ph2 .callout-close { width: 44px; height: 44px; top: 6px; right: 6px; }
+  html body.ph2 .callout-meta { font-size: 12px; padding-right: 44px; }
+  html body.ph2 .detail { padding-bottom: var(--ph-b); }
+  html body.ph2 .map-label { position: relative; }
+  html body.ph2 .map-label::before { content: ''; position: absolute; inset: -12px -6px; }
+
+  /* the intro hides the chrome until the camera lands */
+  body.is-intro .ph-info, body.is-intro .ph-col, body.is-intro .ph-tabs, body.is-intro .ph-daily { opacity: 0; pointer-events: none; }
+  .ph-info, .ph-tabs, .ph-daily { transition: opacity 0.7s ease; }
+}
+
+/* ---------------------------------------------------------- the walk HUD, variant D in the brand colour (W2)
+   Charcoal glass buttons with a 1.5 px red ring, a red stick knob with a white tile star, the place
+   chip with a speaker beside it. Phones only: the engine HUD keeps its look elsewhere. */
+@media (max-width: 600px) {
+  html[data-hud] #hud .walk-exit,
+  html[data-hud] #hud .hud-menu-btn,
+  html[data-hud] #hud .walk-view,
+  html[data-hud] #hud .walk-place,
+  html[data-hud] #hud .walk-place-say {
+    color: #fff; background: var(--charcoal-glass); border: 1.5px solid var(--brand-primary);
+  }
+  html[data-hud] #hud .walk-exit:hover,
+  html[data-hud] #hud .hud-menu-btn:hover,
+  html[data-hud] #hud .walk-view:hover,
+  html[data-hud] #hud .walk-place:hover,
+  html[data-hud] #hud .walk-place-say:hover { border-color: var(--brand-primary-press); background: rgba(26, 26, 26, 0.9); }
+  html[data-hud] #hud .walk-exit, html[data-hud] #hud .walk-place-say, html[data-hud] #hud .walk-place { min-height: 48px; }
+  html[data-hud] #hud button:focus-visible, html[data-hud] .hud-menu button:focus-visible, html[data-hud] #hud-sheets button:focus-visible { outline-color: #fff; }
+  html[data-hud] #hud .walk-exit { display: inline-flex; align-items: center; gap: 8px; max-width: 128px; padding: 0 16px 0 12px; }
+  html[data-hud] #hud .walk-exit::before { content: ''; flex: none; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--ph-map-ico) center / contain no-repeat; mask: var(--ph-map-ico) center / contain no-repeat; }
+  html[data-hud] #hud .walk-view[aria-pressed='true'] { color: #fff; background: var(--brand-primary); border-color: #fff; }
+  /* the place chip and its speaker */
+  html[data-hud] #hud .walk-place { line-height: 1.2; padding: 0 18px; }
+  html[data-hud] #hud .walk-place-say { flex: none; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 50%; cursor: pointer; }
+  html[data-hud] #hud .walk-place-say[hidden] { display: none; }
+  html[data-hud] #hud .walk-place-say svg { width: 22px; height: 22px; }
+  /* the stick: charcoal glass, a red ring, a red knob with a white tile star */
+  html[data-hud] #hud .walk-stick { background: rgba(26, 26, 26, 0.5); border: 1.5px solid var(--brand-primary); }
+  html[data-hud] #hud .walk-stick.is-run { border-color: #fff; box-shadow: 0 0 0 2px var(--brand-primary); }
+  html[data-hud] #hud .walk-stick-knob { background: radial-gradient(circle at 35% 30%, #7fa3e0, var(--brand-primary) 75%); border: 1.5px solid #fff; box-shadow: 0 3px 10px rgba(26, 18, 18, 0.5); }
+  html[data-hud] #hud .walk-stick-knob::after { content: ''; position: absolute; inset: 0; background: var(--ph-star-ico) center / 24px no-repeat; }
+  /* thumb reach: the exit sits at the bottom, centred between the stick and the eye button, and the
+     place chip and the walk hint move up under the top row, off the hero's feet. The credit keeps
+     11 px and lifts over the home indicator; the stick rises to clear it. */
+  html[data-hud='phone-p'] #hud[data-mode='walk'],
+  html[data-hud='phone-p'] #hud[data-mode='walk'][data-hand='left'] {
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas: 'tl . tr' 'tc tc tc' 'bc bc bc' '. . rc' 'bl . br';
+    padding-bottom: calc(var(--g) + var(--sa-b) + 14px);
+  }
+  html[data-hud='phone-p'] #hud[data-mode='walk'][data-hand='left'] { grid-template-areas: 'tl . tr' 'tc tc tc' 'bc bc bc' '. . rc' 'br . bl'; }
+  /* a sheet open: the exit goes back to the top row, so it never sits on the sheet */
+  html[data-hud='phone-p'] #hud[data-mode='walk']:not([data-sheet]) .walk-exit {
+    position: fixed; left: 50%; bottom: calc(var(--g) + var(--sa-b) + 14px); transform: translateX(-50%); max-width: 112px;
+  }
+  body.is-walk .attribution { bottom: var(--sa-b); font-size: 11px; }
+  /* the context button */
+  html[data-hud] #hud .hud-act { color: #fff; background: var(--brand-primary); border-color: #fff; }
+  html[data-hud] #hud .hud-act:hover { background: var(--brand-primary-press); border-color: #fff; }
+}
+:root {
+  --ph-map-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.4 7.2 3.6l5.6 2L17 3.8v10.8l-4.2 1.8-5.6-2L3 16.2z'/%3E%3Cpath d='M7.2 3.6v10.8M12.8 5.6v10.8'/%3E%3C/svg%3E");
+  --ph-star-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c1.1 4.4 3.3 8.5 9.5 9.5-6.2 1-8.4 5.1-9.5 9.5-1.1-4.4-3.3-8.5-9.5-9.5C8.7 11 10.9 6.9 12 2.5z' fill='%23fff'/%3E%3Ccircle cx='12' cy='12' r='2' fill='%23e3001b'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+  html body.ph2 .side, .ph-scrim, .ph-info, .ph-tabs, .ph-daily, .ph-tab { transition: none; }
+}

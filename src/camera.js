@@ -177,18 +177,25 @@ export function createCameraRig(camera, dom, heightAt, { reducedMotion, onFlight
   }
 
   // Mouse look while flying: right drag (or Ctrl + left drag) turns the
-  // view around the camera. The target swings on a sphere of the current
-  // distance; OrbitControls then sees an ordinary target.
+  // view around the camera. In game mode (src/game.js) a plain left drag
+  // turns instead, which is what a player expects. The target swings on a
+  // sphere of the current distance; OrbitControls then sees an ordinary target.
   let look = null;
+  let gameMode = false;
   const _o = new THREE.Vector3();
   const _sph = new THREE.Spherical();
   dom.addEventListener(
     'pointerdown',
     (e) => {
-      const want = e.pointerType !== 'touch' && flyEngaged(performance.now()) && !tour && (e.button === 2 || (e.button === 0 && e.ctrlKey));
-      // OrbitControls reads enablePan in its own pointerdown (later, bubble
-      // phase): both of these buttons pan, so switching pan off leaves it idle
-      controls.enablePan = !want;
+      let want = false;
+      if (!tour && e.pointerType !== 'touch') {
+        if (gameMode) want = e.button === 0; // left drag turns the drone
+        else want = flyEngaged(performance.now()) && (e.button === 2 || (e.button === 0 && e.ctrlKey));
+      }
+      // OrbitControls reads these in its own pointerdown (later, bubble
+      // phase): switching them off leaves it idle during a look drag
+      controls.enablePan = !want && !gameMode;
+      controls.enableRotate = !want;
       if (!want) return;
       cancelFlight();
       look = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -214,7 +221,8 @@ export function createCameraRig(camera, dom, heightAt, { reducedMotion, onFlight
     if (!look || (e && e.pointerId !== look.id)) return;
     look = null;
     interacting = false;
-    controls.enablePan = true;
+    controls.enablePan = !gameMode;
+    controls.enableRotate = true;
     lastInput = performance.now();
   };
   window.addEventListener('pointerup', endLook);
@@ -511,6 +519,12 @@ export function createCameraRig(camera, dom, heightAt, { reducedMotion, onFlight
     setFlyInput,
     cancelFlight,
     flyBounds: bounds,
+    // game mode: plain left-drag turns the view (src/game.js); pan is off
+    setGameMode(on) {
+      gameMode = !!on;
+      controls.enablePan = !gameMode;
+      controls.enableRotate = true;
+    },
     // tests and debugging: the keyboard flight right now
     get flyState() {
       const c = camera.position;

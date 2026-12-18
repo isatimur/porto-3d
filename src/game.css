@@ -1,0 +1,455 @@
+/* The discovery game mode (src/game.js, game-hud.js). Copied from braga-3d src/style.css (game block,
+   2c0ec0d); the wine and rose of Braga's red are the navy and cobalt blue of this map. The game HUD
+   itself mounts into the HUD slots (hud.css, html[data-hud]). Loaded with the game chunk. */
+/* ------------------------------------------------------------ game (Azulejo) */
+/* The discovery game mode. Cobalt-and-porcelain, matching the map's own
+   «Азулежу» palette. While a game runs the map panels step aside. */
+body.is-game .side,
+body.is-game .detail,
+body.is-game .hint,
+body.is-game .brand,
+body.is-game .topbar,
+body.is-game .life-badge { display: none !important; }
+
+.game {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  color: var(--por);
+  font-family: var(--sans);
+}
+.game > * { pointer-events: auto; }
+
+.game-top {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  max-width: calc(100vw - 120px);
+}
+.game-score,
+.game-combo,
+.game-panel {
+  background: linear-gradient(180deg, rgba(239, 237, 234, 0.96), rgba(232, 228, 224, 0.92));
+  color: var(--ink-c);
+  border-radius: 10px;
+  box-shadow: var(--shadow-c), inset 0 0 0 1px rgba(var(--brand-primary-rgb), 0.18);
+  padding: 8px 12px;
+}
+.game-score { display: flex; flex-direction: column; align-items: center; min-width: 74px; }
+.game-score-num { font: 800 26px/1 var(--sans); font-stretch: var(--wide); color: var(--cob-d); font-variant-numeric: tabular-nums; }
+.game-score-label { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mut); }
+.game-combo { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: center; gap: 2px 8px; min-width: 96px; }
+.game-combo-x { font: 800 20px/1 var(--sans); color: var(--cob); font-variant-numeric: tabular-nums; }
+.game-combo-word { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mut); }
+.game-combo-track { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(var(--brand-primary-rgb), 0.18); overflow: hidden; }
+.game-combo-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--cob), #5b8fe0); transform: scaleX(0); transform-origin: left; transition: transform 0.12s linear; }
+.game-combo[data-empty="true"] { opacity: 0.6; }
+
+.game-panel { display: flex; align-items: center; gap: 8px; }
+.game-tiles { display: grid; grid-template-columns: repeat(3, 30px); grid-auto-rows: 30px; gap: 4px; }
+.game-tile {
+  width: 30px; height: 30px;
+  border-radius: 3px;
+  background-color: #ddd9d4;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 2px rgba(var(--brand-deep-rgb), 0.35);
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.55;
+  transition: filter 0.4s, opacity 0.4s, transform 0.4s;
+}
+.game-tile.is-found { filter: none; opacity: 1; box-shadow: inset 0 0 0 2px var(--cob), 0 0 0 2px rgba(216, 178, 90, 0.8); animation: game-tile-pop 0.5s ease; }
+/* a tile with no art: the cobalt field and the initial of the place (Porto) */
+.game-tile.is-letter { display: grid; place-items: center; background-color: var(--cob); color: #e8cf8a; font: 700 15px/1 Georgia, serif; }
+.game-count { font: 700 12px/1 var(--sans); color: var(--cob-d); font-variant-numeric: tabular-nums; }
+@keyframes game-tile-pop { 0% { transform: scale(0.6) rotate(-8deg); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+.game-mission {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100vw - 40px));
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(11, 22, 44, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(6, 10, 22, 0.5), inset 0 0 0 1px rgba(239, 237, 234, 0.14);
+}
+.game-arrow { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 40%, rgba(91, 143, 224, 0.5), rgba(var(--brand-deep-rgb), 0.2)); transition: transform 0.12s linear; }
+.game-arrow svg { width: 20px; height: 20px; fill: #ffd27a; }
+.game-clue-label { margin: 0 0 2px; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #9fb7d8; }
+.game-clue { margin: 0; font-size: 14px; line-height: 1.35; color: var(--por); }
+.game-distance { margin: 3px 0 0; font: 600 12px/1 var(--sans); color: #ffd27a; font-variant-numeric: tabular-nums; }
+
+.game-scan {
+  position: absolute;
+  left: 50%;
+  bottom: 108px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.game-scan-track { width: 200px; height: 8px; border-radius: 4px; background: rgba(11, 22, 44, 0.7); box-shadow: inset 0 0 0 1px rgba(239, 237, 234, 0.2); overflow: hidden; }
+.game-scan-fill { display: block; height: 100%; background: linear-gradient(90deg, #5b8fe0, #ffd27a); transform: scaleX(0); transform-origin: left; }
+.game-scan-text { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #e6e2de; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+
+.game-bursts { position: absolute; inset: 0; display: grid; place-items: center; }
+.game-points {
+  position: absolute;
+  font: 800 34px/1 var(--sans);
+  font-stretch: var(--wide);
+  color: #ffd27a;
+  text-shadow: 0 2px 12px rgba(255, 180, 60, 0.7), 0 1px 2px rgba(0, 0, 0, 0.5);
+  animation: game-points 1.1s ease-out forwards;
+}
+@keyframes game-points { 0% { transform: translateY(20px) scale(0.6); opacity: 0; } 25% { transform: translateY(0) scale(1.1); opacity: 1; } 100% { transform: translateY(-70px) scale(1); opacity: 0; } }
+
+.game-banner {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -10px) scale(0.96);
+  padding: 14px 26px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(239, 237, 234, 0.97), rgba(232, 228, 224, 0.94));
+  color: var(--cob-d);
+  font: 800 22px/1.15 var(--sans);
+  font-stretch: var(--wide);
+  text-align: center;
+  box-shadow: 0 16px 44px rgba(6, 10, 22, 0.5), inset 0 0 0 2px rgba(var(--brand-primary-rgb), 0.3);
+  opacity: 0;
+  transition: opacity 0.35s, transform 0.35s;
+}
+.game-banner.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+.game-exit {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(11, 22, 44, 0.72);
+  color: var(--por);
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(239, 237, 234, 0.2);
+}
+.game-exit:hover { background: rgba(var(--brand-primary-rgb), 0.85); }
+
+/* the map runs on touch: on phones the panels wrap and the mission rises
+   above the safe area */
+@media (max-width: 900px) {
+  .game-top { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); gap: 8px; }
+  .game-score, .game-combo, .game-panel { padding: 6px 9px; }
+  .game-tiles { grid-template-columns: repeat(6, 22px); grid-auto-rows: 22px; }
+  .game-tile { width: 22px; height: 22px; }
+  .game-mission { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; flex-wrap: wrap; gap: 8px 10px; }
+  .game-mission-text { flex: 1 1 55%; }
+  .game-go { flex: 1 1 100%; justify-content: center; padding: 11px 14px; }
+  .game-clue { font-size: 13px; line-height: 1.3; }
+  .game-scan { bottom: auto; top: 34%; }
+  .game-banner { font-size: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-tile, .game-arrow, .game-banner { transition: none; }
+  .game-points { animation-duration: 0.7s; }
+}
+.game-go {
+  display: none;
+  align-items: center;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffd27a, #e0a948);
+  color: #3f3831;
+  font: 800 13px/1 var(--sans);
+  cursor: pointer;
+}
+.game-go:active { transform: translateY(1px); }
+@media (pointer: coarse) {
+  .game-go { display: inline-flex; }
+}
+
+.game-finale {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 10, 22, 0.74);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.game-finale.is-on { opacity: 1; }
+.game-finale-frame { margin: 0; max-width: min(88vw, 920px); max-height: 84vh; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.game-finale-img {
+  max-width: 100%;
+  max-height: 64vh;
+  border-radius: 4px;
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.6), 0 0 0 6px rgba(245, 247, 251, 0.92), 0 0 0 9px rgba(216, 178, 90, 0.9);
+}
+.game-finale-text { text-align: center; color: var(--por); }
+.game-finale-text p { margin: 0; font: 800 clamp(22px, 4vw, 40px)/1.1 var(--sans); font-stretch: var(--wide); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); }
+.game-finale-score { font: 600 14px/1 var(--sans); letter-spacing: 0.06em; color: #ffd27a; }
+
+/* game: level, flight readout, ability buttons (added with the flight pass) */
+.game-level {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 104px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(239, 237, 234, 0.96), rgba(232, 228, 224, 0.92));
+  color: var(--ink-c);
+  box-shadow: var(--shadow-c), inset 0 0 0 1px rgba(var(--brand-primary-rgb), 0.18);
+}
+.game-level-num { font: 700 13px/1 var(--sans); color: var(--cob-d); letter-spacing: 0.04em; }
+.game-level-track { height: 5px; border-radius: 3px; background: rgba(var(--brand-primary-rgb), 0.18); overflow: hidden; }
+.game-level-fill { display: block; height: 100%; background: linear-gradient(90deg, #5b8fe0, #ffd27a); transform: scaleX(0); transform-origin: left; transition: transform 0.25s; }
+.game-discovery { font: 600 10px/1 var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mut); }
+
+.game-flight {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(11, 22, 44, 0.66);
+  color: var(--por);
+  font: 700 14px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px rgba(239, 237, 234, 0.16);
+}
+.game-flight .game-unit { font: 500 10px/1 var(--sans); color: #9fb7d8; letter-spacing: 0.08em; text-transform: uppercase; }
+.game-flight .game-sep { color: #8a8279; }
+.game-rasante { margin-left: 6px; padding: 2px 7px; border-radius: 5px; background: linear-gradient(180deg, #ffd27a, #e0a948); color: #3f3831; font: 800 10px/1 var(--sans); letter-spacing: 0.12em; animation: game-rasante 0.6s ease-in-out infinite alternate; }
+@keyframes game-rasante { from { transform: translateY(0); } to { transform: translateY(-1px) scale(1.04); } }
+
+.game-actions { position: absolute; right: 14px; bottom: 26px; display: flex; gap: 8px; }
+.game-act {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(11, 22, 44, 0.72);
+  color: var(--por);
+  font: 700 12px/1 var(--sans);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(239, 237, 234, 0.2);
+}
+.game-act:hover { background: rgba(var(--brand-primary-rgb), 0.85); }
+.game-act.is-on { background: linear-gradient(180deg, #5b8fe0, var(--brand-primary)); box-shadow: inset 0 0 0 1px rgba(255, 210, 122, 0.8); }
+.game-act kbd { font: 600 10px/1 var(--sans); padding: 2px 5px; border-radius: 4px; background: rgba(239, 237, 234, 0.16); color: #e6e2de; }
+.game-act-cd { position: absolute; inset: 0; background: rgba(8, 14, 30, 0.66); transform-origin: right; transform: scaleX(0); pointer-events: none; }
+.game-act[data-ready="true"] { box-shadow: inset 0 0 0 1px rgba(255, 210, 122, 0.55); }
+
+.game-points em { display: block; font: 800 12px/1 var(--sans); font-style: normal; letter-spacing: 0.16em; color: #fff; opacity: 0.85; }
+
+@media (max-width: 900px) {
+  .game-level { min-width: 88px; padding: 6px 9px; }
+  .game-flight { top: 8px; left: 8px; bottom: auto; transform: none; padding: 5px 9px; font-size: 12px; }
+  .game-actions { top: 50%; right: 8px; bottom: auto; transform: translateY(-50%); flex-direction: column; }
+  .game-act { padding: 8px 10px; }
+}
+
+.game-rings {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: rgba(91, 143, 224, 0.38);
+  color: #efedea;
+  font: 700 11px/1 var(--sans);
+  letter-spacing: 0.04em;
+}
+
+/* game: exploration sparks, best score, and labels hidden under the fog */
+.game-frags {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: rgba(216, 178, 90, 0.42);
+  color: #fff3d8;
+  font: 700 11px/1 var(--sans);
+  letter-spacing: 0.04em;
+}
+.game-best { font: 600 10px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--cob); }
+body.is-game .map-label {
+  transition: opacity 0.6s ease;
+}
+body.is-game .map-label.is-unexplored {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/* game: controls hint */
+.game-act-help { padding: 9px 12px; font-weight: 800; }
+.game-help {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 10, 22, 0.66);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.game-help.is-on { opacity: 1; }
+.game-help-card {
+  width: min(92vw, 420px);
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(239, 237, 234, 0.98), rgba(232, 228, 224, 0.95));
+  color: var(--ink-c);
+  box-shadow: 0 24px 70px rgba(6, 10, 22, 0.6), inset 0 0 0 2px rgba(var(--brand-primary-rgb), 0.28);
+}
+.game-help-title { margin: 0 0 12px; font: 800 20px/1.1 var(--sans); font-stretch: var(--wide); color: var(--cob-d); }
+.game-help-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.game-help-list li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(var(--brand-primary-rgb), 0.12); }
+.game-help-list b { flex: none; min-width: 84px; font: 700 13px/1 var(--sans); color: var(--cob); }
+.game-help-list span { font: 400 13px/1.3 var(--sans); color: var(--ink-c); }
+.game-help-note { margin: 0 0 14px; font-size: 13px; line-height: 1.4; color: var(--mut); }
+.game-help-close {
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ffd27a, #e0a948);
+  color: #3f3831;
+  font: 800 14px/1 var(--sans);
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .game-exit { top: 8px; right: 8px; padding: 6px 10px; font-size: 12px; }
+  .game-level { min-width: 74px; }
+  .game-act-help { padding: 8px 12px; }
+}
+
+/* game: combo pop and mute button */
+.game-combo.is-bump { animation: game-combo-bump 0.42s cubic-bezier(0.2, 1.2, 0.3, 1); }
+@keyframes game-combo-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.14); box-shadow: var(--shadow-c), inset 0 0 0 2px rgba(224, 169, 72, 0.9); }
+  100% { transform: scale(1); }
+}
+.game-act-mute { font-weight: 800; }
+.game-act-mute.is-on { background: rgba(30, 50, 100, 0.7); box-shadow: inset 0 0 0 1px rgba(150, 190, 255, 0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .game-combo.is-bump { animation: none; }
+  .game-rasante { animation: none; }
+  .game-tile.is-found { animation: none; }
+}
+
+/* the pickup-popup layer covers the whole screen: it must never eat a drag */
+.game-bursts { pointer-events: none !important; }
+.game-flight, .game-level { pointer-events: none; }
+.game-top, .game-scan { pointer-events: none; }
+
+.game-touch-controls { display: none; }
+.game-help-list li.game-touch-help { display: none; }
+@media (pointer: coarse) {
+  .game-touch-controls {
+    position: absolute;
+    left: 16px;
+    bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    align-items: end;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .game-stick {
+    width: 112px;
+    height: 112px;
+    border: 1px solid rgba(239, 237, 234, 0.52);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(91, 143, 224, 0.34), rgba(11, 22, 44, 0.56));
+    box-shadow: inset 0 0 0 10px rgba(239, 237, 234, 0.06), 0 8px 22px rgba(6, 10, 22, 0.35);
+    touch-action: none;
+    pointer-events: auto;
+  }
+  .game-stick::before, .game-stick::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background: rgba(239, 237, 234, 0.2);
+    pointer-events: none;
+  }
+  .game-stick::before { width: 1px; height: 72%; transform: translate(-50%, -50%); }
+  .game-stick::after { width: 72%; height: 1px; transform: translate(-50%, -50%); }
+  .game-stick { position: relative; }
+  .game-stick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgba(255, 210, 122, 0.82);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #7ea8ea, var(--brand-primary) 75%);
+    box-shadow: 0 3px 12px rgba(6, 10, 22, 0.55);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .game-lift { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+  .game-lift button {
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgba(239, 237, 234, 0.38);
+    border-radius: 12px;
+    background: rgba(11, 22, 44, 0.78);
+    color: var(--por);
+    font: 700 21px/1 var(--sans);
+    box-shadow: 0 6px 18px rgba(6, 10, 22, 0.35);
+    touch-action: none;
+  }
+  .game-lift button:active { background: var(--brand-primary); border-color: #ffd27a; }
+  .game-help-list li.game-touch-help { display: flex; }
+}
+/* The clue panel and the touch controls share the bottom edge. Portrait: the
+   panel takes the full width (left: 50% had capped it at half), the
+   controls sit above it. Landscape: the controls take the left corner, the
+   panel starts to their right and stops before the action column. */
+@media (pointer: coarse) and (min-height: 501px) {
+  .game-touch-controls { bottom: calc(196px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (pointer: coarse) and (min-height: 501px) and (max-width: 700px) {
+  .game-mission { left: 12px; right: 12px; transform: none; max-width: none; }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  .game-touch-controls { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (pointer: coarse) and (max-height: 500px) and (max-width: 900px) {
+  .game-mission { left: 196px; transform: none; max-width: calc(100vw - 312px); }
+}
+
+body.is-game .load-status { display: none; }
+body.is-game .layers { display: none; }

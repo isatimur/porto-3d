@@ -1,0 +1,18 @@
+{
+  "_note": "The discovery game (src/game.js). A shard hangs over each landmark listed here. The shard's name and clue are the landmark's own name and first sentence in the reader's language (data/landmarks.json); this file holds no text, no tile art and no mural.",
+  "start_landmark": "ponte-luis-i",
+  "start_distance_m": 220,
+  "start_height_m": 70,
+  "reveal_radius_m": 340,
+  "scan_radius_m": 95,
+  "scan_hold_s": 1.3,
+  "combo_window_s": 9,
+  "shards": [
+    { "id": "ponte-luis-i", "landmark_id": "ponte-luis-i", "points": 100 },
+    { "id": "se-porto", "landmark_id": "se-porto", "points": 100 },
+    { "id": "sao-bento", "landmark_id": "sao-bento", "points": 100 },
+    { "id": "clerigos", "landmark_id": "clerigos", "points": 100 },
+    { "id": "palacio-cristal", "landmark_id": "palacio-cristal", "points": 100 },
+    { "id": "casa-musica", "landmark_id": "casa-musica", "points": 100 }
+  ]
+}
