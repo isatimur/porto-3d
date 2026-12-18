@@ -1,0 +1,98 @@
+/* The map under the HUD (html[data-hud]): tap sizes, insets and the sheets of the map panels.
+   Copied from braga-3d src/style.css ("map under HUD v2", 2c0ec0d); every rule is scoped to
+   html[data-hud], so the page without the HUD is unchanged. */
+/* play-mobile-v1 3.10 (F5, F6): only under html[data-hud] (?hud=2), so the
+   page without the flag is unchanged. Every element the phase 0 report
+   listed under 44 px or 12 px, and no other. */
+html[data-hud] .place-tag { font-size: 12px; }
+html[data-hud] .scalebar-label { font-size: 12px; }
+html[data-hud] .search-kbd { font-size: 12px; }
+html[data-hud] .tools-group-title { font-size: 12px; }
+/* F13 (D15): "Walk there" wraps to a second row inside the card */
+html[data-hud] .callout-acts { flex-wrap: wrap; }
+@media (pointer: coarse) {
+  /* F18: the map Menu sheet */
+  html[data-hud] .tools-sheet .tool { min-height: 44px; }
+  html[data-hud] .tools-close { width: 44px; height: 44px; }
+  html[data-hud] .hbtn,
+  html[data-hud] .mode-btn { min-height: var(--tap, 44px); height: var(--tap, 44px); }
+  html[data-hud] .search { height: var(--tap, 44px); }
+  html[data-hud] .hbtn-label { font-size: 12px; }
+  /* the time drop-down and the menu toggle */
+  html[data-hud] .atmo-btn,
+  html[data-hud] .tools-toggle { min-width: 44px; width: 44px; }
+  html[data-hud] .chip { min-height: 44px; min-width: 44px; }
+  html[data-hud] .place { min-height: 44px; align-items: center; }
+  html[data-hud] .side-switch [role='tab'] { min-height: 44px; }
+  html[data-hud] .ls-open,
+  html[data-hud] .ls-retry { height: 44px; border-radius: 22px; }
+  html[data-hud] .load-status { min-height: 48px; }
+  html[data-hud] .callout-acts .btn-primary,
+  html[data-hud] .callout-acts .btn-ghost { min-height: 44px; height: 44px; }
+  html[data-hud] .callout-close { width: 44px; height: 44px; }
+  html[data-hud] .callout-meta { font-size: 12px; padding-right: 44px; }
+}
+@media (pointer: coarse) and (max-width: 900px) {
+  /* the loading pill sits under the header row, clear of the notch (the
+     header takes --sa-t as padding, hud.css) */
+  html[data-hud] .load-status { top: calc(66px + var(--sa-t)); }
+  /* header, compass, list sheet and the docked card keep out of the insets */
+  html[data-hud] .topbar { left: calc(10px + var(--sa-l)); right: calc(10px + var(--sa-r)); }
+  /* the wider time and menu buttons take their room from the search box, not
+     from the brand tile (it would slide under the search) */
+  html[data-hud] .topbar .brand { flex: none; }
+  html[data-hud] .instruments { right: calc(12px + var(--sa-r)); }
+  html[data-hud] .side { padding-left: var(--sa-l); padding-right: var(--sa-r); }
+  html[data-hud] body.is-callout .callout { bottom: calc(16px + var(--sa-b)); }
+  /* the card is 218 px high plus its 16 px gap since "Walk there" wraps to a
+     second row (F13): the compass sits above it */
+  html[data-hud] body.is-callout .instruments { bottom: calc(284px + var(--sa-b)); }
+  /* the list sheet peeks at 30 dvh: the 44 px chips scroll sideways in one
+     row each, so the list keeps its room; the credit and the compass follow */
+  html[data-hud] .side { height: 30dvh; }
+  html[data-hud] .chips { flex-wrap: nowrap; overflow-x: auto; padding-top: 6px; padding-bottom: 6px; scrollbar-width: none; }
+  html[data-hud] .chips > .chip { flex: none; }
+  html[data-hud] body:not(.is-walk):not(.is-cinema):not(.is-story):not(.is-game):not(.is-callout) .attribution { bottom: 30dvh; }
+  html[data-hud] body:not(.is-walk):not(.is-cinema):not(.is-story):not(.is-game):not(.is-callout) .instruments { bottom: calc(30dvh + 18px); }
+  html[data-hud] .toast { bottom: calc(30dvh + 12px); }
+}
+/* phone-l: the place card is a right panel, so the list tabs stay on screen */
+html[data-hud='phone-l'] .callout,
+html[data-hud='phone-l'] body.is-callout .callout {
+  left: auto;
+  right: calc(10px + var(--sa-r));
+  top: calc(66px + var(--sa-t));
+  bottom: auto;
+  max-height: calc(100dvh - 76px - var(--sa-t) - var(--sa-b));
+  width: min(340px, 40vw);
+  overflow-y: auto;
+}
+html[data-hud='phone-l'] .callout-inner { grid-template-columns: 1fr; }
+html[data-hud='phone-l'] .callout-figure { min-height: 80px; height: 80px; border-radius: 2px 2px 0 0; }
+html[data-hud='phone-l'] .callout-body { border-radius: 0 0 2px 2px; }
+/* Save and Share leave the photo for the action row */
+html[data-hud='phone-l'] .callout-acts .discover-card-actions { position: static; margin-left: auto; }
+/* phone-l: a 30 dvh bottom sheet (117 px) has no room for one list row under
+   the tabs and the chips, so the list is a left panel under the header, as on
+   the desktop; it stays beside an open place card */
+html[data-hud='phone-l'] .side,
+html[data-hud='phone-l'] body.is-callout .side {
+  top: calc(66px + var(--sa-t));
+  bottom: calc(10px + var(--sa-b));
+  left: calc(10px + var(--sa-l));
+  right: auto;
+  width: 290px;
+  height: auto;
+  padding: 0;
+  border-radius: 14px;
+  transform: none;
+}
+html[data-hud='phone-l'] body:not(.is-walk):not(.is-cinema):not(.is-story):not(.is-game):not(.is-callout) .attribution { bottom: 0; }
+html[data-hud='phone-l'] body:not(.is-walk):not(.is-cinema):not(.is-story):not(.is-game):not(.is-callout) .instruments { bottom: calc(18px + var(--sa-b)); }
+html[data-hud='phone-l'] .toast { bottom: calc(18px + var(--sa-b)); }
+/* while the loading pill shows (under the header), the two panels start
+   below it, so it covers no tab and no card button */
+html[data-hud='phone-l'] body:has(.load-status:not([data-state='idle'])) .side,
+html[data-hud='phone-l'] body:has(.load-status:not([data-state='idle'])) .callout { top: calc(122px + var(--sa-t)); }
+html[data-hud='phone-l'] body:has(.load-status:not([data-state='idle'])) .callout { max-height: calc(100dvh - 132px - var(--sa-t) - var(--sa-b)); }
+html[data-hud='phone-l'] body.is-callout .instruments { bottom: calc(18px + var(--sa-b)); right: calc(min(340px, 40vw) + 20px + var(--sa-r)); }

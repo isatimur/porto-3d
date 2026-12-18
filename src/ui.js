@@ -505,7 +505,13 @@ export function createUI(landmarks, routes, h) {
 
   const toastEl = $('#toast');
   let toastTimer = 0;
+  // HUD: while a sink is set (walk and game modes), a toast goes to the HUD's toast line
+  let toastSink = null;
   function toast(msg, ms = 2600) {
+    if (toastSink) {
+      toastSink(msg, { ms });
+      return;
+    }
     toastEl.textContent = msg;
     toastEl.hidden = false;
     clearTimeout(toastTimer);
@@ -535,6 +541,9 @@ export function createUI(landmarks, routes, h) {
     setLegend,
     tools,
     toast,
+    setToastSink: (fn) => {
+      toastSink = typeof fn === 'function' ? fn : null;
+    },
     lightbox,
     selectTab,
   };
@@ -612,7 +621,7 @@ export function toolsSheet() {
   });
   // a control appended straight to .topbar would land in the header row:
   // move it into the menu (the documented path is mountTool)
-  const keep = (n) => n === root || n === toggle || n.matches?.('.brand, .search, .modes, .life-break, .life-badge');
+  const keep = (n) => n === root || n === toggle || n.matches?.('.brand, .search, .modes, .life-break, .life-badge, .ph-col, .atmo-btn');
   new MutationObserver((recs) => {
     for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1 && n.parentNode === bar && !keep(n)) mountTool(n, 'display');
   }).observe(bar, { childList: true });

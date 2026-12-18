@@ -1,0 +1,655 @@
+/* HUD v2 (src/hud.js, ?hud=2; docs/specs/play-mobile-v1.md 3.2, 3.6, 3.12).
+   Every rule is scoped to #hud, #hud-sheets, the banner, the menu or
+   html[data-hud], so the page without the flag is unchanged. Layout reads
+   only html[data-hud=…]. One z-order: #hud 30, #hud-sheets 40, banner 45;
+   the menu popover sits in the top layer. No backdrop-filter on touch. */
+html[data-hud] {
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  --g: 12px;
+  --tap: 40px;
+  --stick: 136px;
+  --act: 72px;
+  --panel-w: min(340px, 40vw);
+}
+@media (pointer: coarse) {
+  html[data-hud] { --tap: 48px; }
+}
+html[data-hud='phone-p'] { --stick: 128px; --act: 72px; }
+html[data-hud='phone-l'] { --stick: 112px; --act: 64px; --panel-w: 288px; }
+html[data-hud='tablet'] { --stick: 136px; --act: 72px; }
+
+/* the map under the flag: header and list sheet clear the notch (3.8) */
+html[data-hud] .topbar { padding-top: var(--sa-t); }
+html[data-hud] .side { padding-bottom: var(--sa-b); }
+/* the map compass hides in walk and game mode (3.2) */
+html[data-hud] body.is-walk .instruments,
+html[data-hud] body.is-game .instruments { display: none !important; }
+
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: 'tl tc tr' '. . rc' 'bl bc br';
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: calc(var(--g) + var(--sa-t)) calc(var(--g) + var(--sa-r)) calc(var(--g) + var(--sa-b)) calc(var(--g) + var(--sa-l));
+  font: 500 14px/1.3 var(--sans);
+  color: var(--text);
+}
+#hud[data-hand='left'] { grid-template-areas: 'tl tc tr' '. . rc' 'br bc bl'; }
+html[data-hud='phone-p'] #hud {
+  grid-template-rows: auto auto 1fr auto auto;
+  grid-template-areas: 'tl . tr' 'tc tc tc' '. . rc' 'bc bc bc' 'bl . br';
+}
+html[data-hud='phone-p'] #hud[data-hand='left'] { grid-template-areas: 'tl . tr' 'tc tc tc' '. . rc' 'bc bc bc' 'br . bl'; }
+#hud[data-mode='map'] { display: none; }
+/* mode scope (3.3): a node of the other mode hides */
+#hud[data-mode='walk'] [data-hud-mode]:not([data-hud-mode='walk']),
+#hud[data-mode='game'] [data-hud-mode]:not([data-hud-mode='game']) { display: none !important; }
+
+.hud-slot { display: flex; gap: 8px; min-width: 0; }
+.hud-slot > * { pointer-events: auto; }
+.hud-slot[hidden] { display: none; }
+.hud-slot[data-slot='tl'] { grid-area: tl; align-self: start; flex-direction: column; align-items: flex-start; }
+.hud-slot[data-slot='tr'] { grid-area: tr; align-self: start; justify-self: end; flex-direction: row; align-items: center; }
+.hud-slot[data-slot='tc'] { grid-area: tc; align-self: center; justify-self: center; width: 100%; max-width: 560px; }
+.hud-slot[data-slot='rc'] { grid-area: rc; align-self: center; justify-self: end; flex-direction: column; }
+.hud-slot[data-slot='bl'] { grid-area: bl; align-self: end; align-items: flex-end; }
+.hud-slot[data-slot='br'] { grid-area: br; align-self: end; justify-self: end; flex-direction: column-reverse; align-items: center; }
+.hud-slot[data-slot='bc'] { grid-area: bc; align-self: end; justify-self: center; width: 100%; max-width: 560px; justify-content: center; align-items: center; min-height: 40px; }
+html[data-hud='phone-p'] .hud-slot[data-slot='tc'] { align-self: start; max-width: none; }
+html[data-hud='phone-p'] .hud-slot[data-slot='bc'] { max-width: none; min-height: 44px; }
+html[data-hud='tablet'] .hud-slot[data-slot='tc'] { max-width: 520px; }
+html[data-hud='tablet'] .hud-slot[data-slot='bc'] { min-height: 44px; }
+html[data-hud='phone-l'] .hud-slot[data-slot='tc'] { max-width: none; }
+html[data-hud='phone-l'] .hud-slot[data-slot='bc'] { max-width: none; }
+html[data-hud='phone-l'] .hud-slot[data-slot='br'] { flex-direction: row-reverse; }
+/* desktop: bl and br only with a touch screen too (3.2); a mouse has the key chip */
+html[data-hud='desktop'][data-hud-any='fine'] .hud-slot[data-slot='br'],
+html[data-hud='desktop'][data-hud-any='fine'] .hud-slot[data-slot='bl'] { display: none; }
+/* bc shows one item: a toast, else the status line, else the owner's node
+   (the place chip); the key chip (fine pointer) sits beside it */
+.hud-slot[data-slot='bc'][data-busy='toast'] > :not(.hud-toast):not(.hud-key),
+.hud-slot[data-slot='bc'][data-busy='status'] > :not(.hud-status):not(.hud-key) { display: none !important; }
+
+/* one surface, one tap size */
+#hud button, #hud-sheets button { font: 600 14px/1.1 var(--sans); }
+.hud-surface,
+#hud .hud-menu-btn,
+#hud .walk-exit,
+#hud .walk-view,
+#hud .walk-place,
+#hud .walk-place-say,
+#hud .hud-toast,
+#hud .hud-status,
+#hud .hud-key,
+#hud .hud-slot[data-slot='tc'] {
+  color: var(--text);
+  background: var(--glass-strong);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+#hud .walk-exit,
+#hud .walk-view,
+#hud .walk-place {
+  position: static;
+  transform: none;
+  left: auto; right: auto; top: auto; bottom: auto;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+#hud .walk-exit { max-width: 96px; padding: 0 16px; height: var(--tap); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hud .hud-menu-btn { width: var(--tap); height: var(--tap); padding: 0; display: grid; place-items: center; cursor: pointer; }
+#hud .hud-menu-btn svg, #hud .walk-view svg { width: 22px; height: 22px; }
+#hud .walk-view { width: var(--tap); height: var(--tap); padding: 0; display: grid; place-items: center; }
+/* the speaker beside the place chip: it says the Portuguese name (walk.js; only with a pt-PT voice) */
+#hud .walk-place-say { flex: none; width: var(--tap); height: var(--tap); padding: 0; display: grid; place-items: center; cursor: pointer; }
+#hud .walk-place-say[hidden] { display: none; }
+#hud .walk-place-say svg { width: 22px; height: 22px; }
+#hud .walk-view[aria-pressed='true'] { color: var(--ink-0); background: var(--gold); border-color: var(--gold); }
+#hud button:focus-visible, #hud-sheets button:focus-visible, .hud-menu button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#hud button:hover, #hud-sheets button:hover { border-color: var(--gold); }
+
+/* the stick (bl): walk.js mounts it; it shows with any coarse pointer */
+#hud .walk-stick {
+  position: relative;
+  left: auto; bottom: auto;
+  display: none;
+  width: var(--stick);
+  height: var(--stick);
+  flex: none;
+}
+@media (any-pointer: coarse) {
+  #hud .walk-stick { display: block; }
+}
+#hud .walk-stick.is-run { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+
+/* the context button (br) */
+#hud .hud-act {
+  width: var(--act);
+  height: var(--act);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  padding: 0;
+  color: var(--ink-0);
+  background: var(--gold);
+  border: 2px solid rgba(255, 244, 220, 0.85);
+  box-shadow: 0 4px 14px rgba(10, 8, 5, 0.5);
+  cursor: pointer;
+}
+#hud .hud-act[hidden] { display: none; }
+#hud .hud-act-icon svg { width: 26px; height: 26px; display: block; }
+#hud .hud-act-label { font: 700 12px/1 var(--sans); }
+
+/* bc items */
+#hud .hud-toast,
+#hud .hud-status,
+#hud .walk-place,
+#hud .hud-key {
+  margin: 0;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 14px/1.25 var(--sans);
+}
+html[data-hud='phone-p'] #hud .hud-toast,
+html[data-hud='tablet'] #hud .hud-toast { min-height: 44px; white-space: normal; }
+/* phone-l, desktop: an open sheet narrows bc; a long toast (the walk hint) wraps, never cut */
+html[data-hud='phone-l'] #hud .hud-toast,
+html[data-hud='desktop'] #hud .hud-toast { white-space: normal; padding-block: 4px; border-radius: 20px; }
+#hud .walk-place { border-color: var(--gold); display: block; line-height: var(--tap); }
+#hud .walk-place[hidden], #hud .hud-toast[hidden], #hud .hud-status[hidden], #hud .hud-key[hidden] { display: none; }
+#hud .hud-key { display: none; color: var(--gold); cursor: pointer; flex: none; }
+@media (pointer: fine) {
+  #hud .hud-key:not([hidden]) { display: flex; }
+}
+
+/* the objective (tc): a plain region unless onTap makes it a button */
+#hud .hud-slot[data-slot='tc'] { border-radius: 14px; min-height: 40px; padding: 4px 14px; align-items: center; overflow: hidden; }
+html[data-hud='phone-p'] #hud .hud-slot[data-slot='tc'],
+html[data-hud='tablet'] #hud .hud-slot[data-slot='tc'],
+html[data-hud='desktop'] #hud .hud-slot[data-slot='tc'] { min-height: 48px; }
+#hud .hud-objective-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 600 14px/1.3 var(--sans); }
+html[data-hud='phone-l'] #hud .hud-objective-text { -webkit-line-clamp: 1; }
+#hud .hud-objective-more { flex: none; margin-left: 8px; font: 700 13px/1 var(--sans); color: var(--gold); }
+/* a tappable objective takes the tap over its whole box, not only its text */
+#hud .hud-slot[data-slot='tc'][role='button'] { cursor: pointer; pointer-events: auto; }
+html[data-hud='phone-l'] #hud .hud-slot[data-slot='tc'][role='button'] { min-height: 44px; }
+
+/* the banner (z 45): below tc, never over a button or a sheet (3.6) */
+.hud-banner {
+  position: fixed;
+  top: 30%;
+  z-index: 45;
+  pointer-events: none;
+  text-align: center;
+  color: var(--text);
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.hud-banner[hidden] { display: none; }
+.hud-banner.is-on { opacity: 1; transform: none; }
+.hud-banner.is-still { transition: none; transform: none; }
+.hud-banner p { margin: 0; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
+.hud-banner-big { font: 700 24px/1.15 var(--sans); }
+.hud-banner-small { font: 500 14px/1.3 var(--sans); margin-top: 4px !important; }
+.hud-banner[data-kind='ok'] .hud-banner-big { color: #9fe39a; }
+.hud-banner[data-kind='fail'] .hud-banner-big { color: #ffb0a0; }
+html[data-hud='phone-l'] .hud-banner { top: 22%; }
+html[data-hud='phone-l'] .hud-banner-big { font-size: clamp(24px, 5vh, 36px); }
+html[data-hud='tablet'] .hud-banner-big { font-size: 28px; }
+html[data-hud='desktop'] .hud-banner-big { font-size: 32px; }
+
+/* sheets (3.6): one non-modal sheet, a header with Close, a body that scrolls */
+#hud-sheets { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.hud-sheet {
+  position: fixed;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background: var(--glass-strong);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 30px rgba(10, 8, 5, 0.5);
+  font: 400 14px/1.4 var(--sans);
+}
+.hud-sheet[hidden] { display: none; }
+.hud-sheet-head { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 16px; flex: none; }
+.hud-sheet-title { flex: 1; min-width: 0; margin: 0; font: 600 16px/1.25 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-sheet-close {
+  width: 48px; height: 48px; flex: none;
+  display: grid; place-items: center;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.hud-sheet-close svg { width: 20px; height: 20px; }
+.hud-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 16px; }
+.hud-sheet-handle { display: none; }
+/* phone-p: a bottom sheet; peek sits above the control row */
+html[data-hud='phone-p'] .hud-sheet {
+  left: calc(var(--g) + var(--sa-l));
+  right: calc(var(--g) + var(--sa-r));
+  border-radius: 18px;
+}
+html[data-hud='phone-p'] .hud-sheet[data-height='peek'] { height: min(30dvh, 220px); }
+html[data-hud='phone-p'] .hud-sheet[data-height='full'] { height: 85dvh; bottom: 0; border-radius: 18px 18px 0 0; left: 0; right: 0; padding-bottom: var(--sa-b); }
+html[data-hud='phone-p'] .hud-sheet-handle {
+  display: block; flex: none; align-self: center;
+  width: 56px; height: 18px; margin-top: 2px;
+  background: linear-gradient(var(--text-3), var(--text-3)) center / 40px 4px no-repeat;
+  border-radius: 2px;
+  touch-action: none;
+  cursor: grab;
+}
+html[data-hud='phone-p'] .hud-sheet:has(.hud-sheet-body :focus) { max-height: calc(var(--vvh, 100dvh) - var(--sa-t) - 8px); }
+/* phone-p: an open sheet hides slots (3.6 Shape) */
+html[data-hud='phone-p'] #hud[data-sheet] .hud-slot[data-slot='bc'],
+html[data-hud='phone-p'] #hud[data-sheet] .hud-slot[data-slot='rc'] { visibility: hidden; }
+html[data-hud='phone-p'] #hud[data-sheet='full'] .hud-slot[data-slot='bl'],
+html[data-hud='phone-p'] #hud[data-sheet='full'] .hud-slot[data-slot='br'],
+html[data-hud='phone-p'] #hud[data-sheet='full'] .hud-slot[data-slot='tc'] { visibility: hidden; }
+/* elsewhere: a right panel, full height inside the insets */
+html[data-hud='phone-l'] .hud-sheet,
+html[data-hud='tablet'] .hud-sheet,
+html[data-hud='desktop'] .hud-sheet {
+  top: var(--sa-t);
+  bottom: var(--sa-b);
+  right: var(--sa-r);
+  width: var(--panel-w);
+  border-radius: 18px 0 0 18px;
+}
+.hud-sheet.is-still { transition: none; }
+/* the panel never covers a slot: the grid's right padding grows */
+html[data-hud='tablet'] #hud[data-sheet],
+html[data-hud='desktop'] #hud[data-sheet] { padding-right: calc(var(--g) + var(--sa-r) + var(--panel-w)); }
+html[data-hud='phone-l'] #hud[data-sheet] { padding-right: calc(var(--sa-r) + var(--panel-w)); }
+html[data-hud='phone-l'] #hud[data-sheet] .hud-slot[data-slot='tr'],
+html[data-hud='phone-l'] #hud[data-sheet] .hud-slot[data-slot='rc'],
+html[data-hud='phone-l'] #hud[data-sheet] .hud-slot[data-slot='br'] { display: none; }
+
+/* the place sheet body (walk.js) */
+.walk-place-body img { display: block; width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; margin: 12px 0 0; }
+.walk-place-body p { margin: 0 0 10px; font: 400 14px/1.4 var(--sans); color: var(--text-2); }
+.walk-place-body button {
+  min-height: var(--tap, 44px);
+  padding: 0 18px;
+  color: var(--ink-0);
+  background: var(--gold);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* ---- phase 2: missions, social and the coder in slots and sheets ---- */
+/* missions take the HUD font (owner decision 10: Roboto Flex, no IBM Plex) */
+html[data-hud] .sm-root { font-family: var(--sans); }
+/* the mission bar is the objective (tc, 3.7): two lines, one on phone-l */
+#hud .sm-bar {
+  position: static;
+  transform: none;
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title meta' 'goal goal';
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border-radius: 0;
+}
+#hud .sm-bar[hidden] { display: none; }
+#hud .sm-title { grid-area: title; min-width: 0; font: 700 12px/1.2 var(--sans); letter-spacing: 0.06em; color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hud .sm-goal { grid-area: goal; min-width: 0; margin: 0; font: 500 14px/1.25 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hud .sm-meta { grid-area: meta; margin: 0; gap: 12px; font: 700 14px/1.1 var(--sans); }
+html[data-hud='phone-l'] #hud .sm-bar { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'meta goal'; }
+html[data-hud='phone-l'] #hud .sm-title { display: none; }
+/* the mission dialogue is the mission sheet (3.6); the sheet title holds the name */
+#hud-sheets .sm-dialog {
+  position: static;
+  transform: none;
+  width: auto;
+  padding: 0;
+  gap: 12px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-family: var(--sans);
+}
+#hud-sheets .sm-name { display: none; }
+#hud-sheets .sm-role { font-size: 14px; letter-spacing: 0.04em; }
+#hud-sheets .sm-text { margin: 4px 0 12px; font-size: 15px; }
+#hud-sheets .sm-face { width: 76px; height: 101px; }
+html[data-hud='phone-l'] #hud-sheets .sm-face { width: 64px; height: 85px; }
+#hud-sheets .sm-btn { min-height: var(--tap); padding: 0 16px; font: 600 15px/1 var(--sans); border-radius: 999px; }
+
+/* social: the column in rc, the panels as sheets */
+#hud .social-col { position: static; transform: none; }
+#hud .social-btn { width: var(--tap); height: var(--tap); }
+#hud .social-badge { font-size: 12px; }
+#hud .social-col.is-failed .social-btn { color: var(--text-3); }
+#hud-sheets .social-panel {
+  position: static;
+  width: auto;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+#hud-sheets .social-panel-head { display: none; }
+#hud-sheets .social-panel-body { padding: 0; overflow: visible; }
+#hud-sheets .social-chat-panel > .social-log,
+#hud-sheets .social-chat-panel > .social-note,
+#hud-sheets .social-chat-panel > .social-phrases,
+#hud-sheets .social-chat-panel > .social-form { margin-left: 0; margin-right: 0; }
+#hud-sheets .social-chip,
+#hud-sheets .social-act,
+#hud-sheets .social-room,
+#hud-sheets .social-retry { min-height: var(--tap); padding: 0 14px; font-size: 14px; }
+#hud-sheets .social-form { height: auto; }
+#hud-sheets .social-input,
+#hud-sheets .social-send { height: var(--tap); font-size: 14px; }
+#hud-sheets .social-privacy,
+#hud-sheets .social-msg-sub,
+#hud-sheets .social-note,
+#hud-sheets .social-panel-count,
+#hud-sheets .social-invite { font-size: 14px; }
+#hud-sheets .social-chat-panel.is-short .social-log { display: none; }
+#hud-sheets .social-chat-panel.is-tiny .social-phrases { display: none; }
+
+/* the coder panel is the coder sheet; the sheet header replaces its own */
+#hud-sheets .bc-panel {
+  position: static;
+  width: auto;
+  height: 100%;
+  max-height: none;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 14px;
+}
+#hud-sheets .bc-head { display: none; }
+#hud-sheets .bc-note,
+#hud-sheets .bc-sys,
+#hud-sheets .bc-badge { font-size: 14px; }
+#hud-sheets .bc-log { min-height: 96px; }
+#hud-sheets .bc-input { min-height: 44px; }
+#hud-sheets .bc-send { min-height: var(--tap); min-width: 64px; font-size: 14px; }
+
+/* ---- phase 3: the game HUD in slots (3.4); its cobalt palette stays ---- */
+/* the emptied wrappers and the game's own banner stay hidden */
+#game[data-phones] > .game-top,
+#game[data-phones] > .game-touch-controls,
+#game[data-phones] > .game-actions,
+#game[data-phones] > .game-banner { display: none !important; }
+/* key letters show only on a fine pointer (3.1, F4) */
+#hud .game-round kbd { display: none; }
+@media (pointer: fine) {
+  #hud .game-round kbd { display: block; }
+}
+/* tl: Exit, the 3.2 size; on tablet and desktop the tiles under it */
+#hud .game-exit {
+  position: static;
+  max-width: 96px;
+  height: var(--tap);
+  padding: 0 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 14px/1 var(--sans);
+  border-radius: 999px;
+}
+#hud .game-panel { position: static; padding: 6px 8px; gap: 8px; }
+#hud .game-tiles { grid-template-columns: repeat(3, 26px); grid-auto-rows: 26px; gap: 4px; }
+#hud .game-tile { width: 26px; height: 26px; }
+#hud .game-count { font-size: 12px; }
+html[data-hud='phone-p'] #hud .game-panel,
+html[data-hud='phone-l'] #hud .game-panel { display: none; }
+/* tr: one chip of at most 120 x 48 px left of the menu */
+#hud .game-chipcol { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+#hud .game-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  box-sizing: border-box;
+  max-width: 120px;
+  height: var(--tap);
+  padding: 2px 12px;
+  overflow: hidden;
+  color: var(--ink-c);
+  background: linear-gradient(180deg, rgba(239, 237, 234, 0.96), rgba(232, 228, 224, 0.92));
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgba(var(--brand-primary-rgb), 0.18);
+}
+#hud .game-chip > * { min-width: 0; }
+#hud .game-chip .game-score,
+#hud .game-chip .game-level { all: unset; display: flex; align-items: center; gap: 6px; min-width: 0; }
+#hud .game-chip .game-score-num { font: 800 18px/1 var(--sans); }
+#hud .game-chip .game-score-label { display: none; }
+#hud .game-chip .game-level-num { font: 700 12px/1 var(--sans); white-space: nowrap; }
+#hud .game-chip .game-level-track { display: none; }
+#hud .game-chip .game-discovery,
+#hud .game-chip .game-best { font: 600 12px/1 var(--sans); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud .game-chip-count { font: 700 12px/1 var(--sans); color: var(--cob-d); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* phones: score, level number, the shard count and the combo (over 1 only) */
+html[data-hud='phone-p'] #hud .game-chip .game-discovery,
+html[data-hud='phone-p'] #hud .game-chip .game-best,
+html[data-hud='phone-l'] #hud .game-chip .game-discovery,
+html[data-hud='phone-l'] #hud .game-chip .game-best { display: none; }
+html[data-hud='tablet'] #hud .game-chip-count,
+html[data-hud='desktop'] #hud .game-chip-count { display: none; }
+/* tablet, desktop: the level track as a thin bar on its own row */
+html[data-hud='tablet'] #hud .game-chip .game-level,
+html[data-hud='desktop'] #hud .game-chip .game-level { flex-wrap: wrap; row-gap: 3px; column-gap: 6px; }
+html[data-hud='tablet'] #hud .game-chip .game-level-track,
+html[data-hud='desktop'] #hud .game-chip .game-level-track { display: block; flex: 1 0 100%; height: 3px; }
+#hud .game-combo { padding: 4px 10px; min-width: 0; gap: 2px 6px; }
+#hud .game-combo[data-empty='true'] { display: none; }
+#hud .game-combo-x { font-size: 14px; }
+#hud .game-combo-word { font-size: 12px; letter-spacing: 0.04em; }
+#hud .game-chip .game-combo { all: unset; display: flex; }
+#hud .game-chip .game-combo[data-empty='true'] { display: none; }
+#hud .game-chip .game-combo-x { font: 800 12px/1 var(--sans); color: var(--cob); }
+#hud .game-chip .game-combo-word,
+#hud .game-chip .game-combo-track { display: none; }
+/* tc: the clue (3.7 kind game). Phones: arrow and distance, a tap opens
+   the clue sheet; tablet and desktop: arrow, clue and distance */
+#hud .game-mission {
+  position: static;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  padding: 0;
+  gap: 10px;
+  flex-wrap: nowrap;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#hud .game-arrow { width: 30px; height: 30px; }
+#hud .game-mission-text { flex: 1 1 auto; min-width: 0; }
+#hud .game-clue-label { display: none; }
+#hud .game-clue { font-size: 14px; line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hud .game-distance { margin-top: 2px; font-size: 12px; }
+html[data-hud='phone-p'] #hud .game-clue,
+html[data-hud='phone-l'] #hud .game-clue { display: none; }
+html[data-hud='phone-p'] #hud .game-distance,
+html[data-hud='phone-l'] #hud .game-distance { margin: 0; font-size: 14px; }
+/* a tc that is a button is a touch target (assertion 1): 44 px on phone-l */
+html[data-hud='phone-l'] #hud[data-mode='game'] .hud-slot[data-slot='tc'][role='button'] { min-height: 44px; }
+/* Go stays in tc on tablet and desktop (touch only, as today), --tap tall */
+#hud .game-mission .game-go { flex: none; min-height: var(--tap); padding: 0 14px; border-radius: 999px; }
+#hud .game-mission .game-go svg { display: none; }
+/* br: the actions as round icons; phones a 2 x 2 grid with Go beside the
+   lift column, tablet and desktop a column of three */
+#hud .game-br { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+#hud .game-grid { display: grid; grid-template-columns: repeat(2, var(--tap)); gap: 8px; }
+html[data-hud='tablet'] #hud .game-grid,
+html[data-hud='desktop'] #hud .game-grid { grid-template-columns: var(--tap); }
+#hud .game-round,
+#hud .game-grid .game-go {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border-radius: 50%;
+  overflow: visible;
+}
+#hud .game-round svg,
+#hud .game-grid .game-go svg { width: 22px; height: 22px; display: block; }
+#hud .game-round .game-act-cd { border-radius: 50%; overflow: hidden; }
+#hud .game-round kbd { position: absolute; right: -4px; bottom: -4px; font: 700 12px/1 var(--sans); padding: 2px 4px; }
+#hud .game-grid .game-go { display: grid; color: #3f3831; }
+#hud .game-grid .game-go-label { display: none; }
+#hud .game-grid .game-go svg { fill: currentColor; }
+/* the lift buttons: 52 px in a column; phones in br, elsewhere in bl */
+#hud .game-lift { display: flex; flex-direction: column; gap: 8px; }
+#hud .game-lift button { width: 52px; height: 52px; border-radius: 14px; font-size: 22px; }
+/* bl: the stick, with any coarse pointer */
+#hud .game-bl { display: none; align-items: flex-end; gap: 12px; }
+@media (any-pointer: coarse) {
+  #hud .game-bl { display: flex; }
+}
+@media (pointer: fine) {
+  /* a touch laptop: the stick and lift take the coarse look of style.css */
+  #hud .game-stick { position: relative; border: 1px solid rgba(239, 237, 234, 0.52); border-radius: 50%; background: radial-gradient(circle, rgba(216, 79, 97, 0.34), rgba(43, 11, 19, 0.56)); touch-action: none; }
+  #hud .game-stick-knob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7fa3e0, var(--brand-primary) 75%); transform: translate(-50%, -50%); pointer-events: none; }
+}
+#hud .game-stick { width: var(--stick); height: var(--stick); flex: none; }
+/* desktop with a mouse: br holds the game actions (bl stays hidden) */
+html[data-hud='desktop'][data-hud-any='fine'] #hud[data-mode='game'] .hud-slot[data-slot='br'] { display: flex; }
+/* bc: the scan and the flight readout as the status line */
+#hud .hud-status .game-scan,
+#hud .hud-status .game-flight {
+  position: static;
+  transform: none;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 14px;
+}
+#hud .hud-status .game-scan { flex-direction: row; gap: 10px; }
+#hud .hud-status .game-scan-track { width: 120px; }
+#hud .hud-status .game-scan-text,
+#hud .hud-status .game-flight .game-unit,
+#hud .hud-status .game-rasante,
+#hud .hud-status .game-rings,
+#hud .hud-status .game-frags { font-size: 12px; letter-spacing: 0.04em; }
+html[data-hud='phone-p'] #hud .hud-status .game-rasante,
+html[data-hud='phone-p'] #hud .hud-status .game-rings,
+html[data-hud='phone-p'] #hud .hud-status .game-frags,
+html[data-hud='phone-l'] #hud .hud-status .game-rasante,
+html[data-hud='phone-l'] #hud .hud-status .game-rings,
+html[data-hud='phone-l'] #hud .hud-status .game-frags { display: none !important; }
+/* sheets: help (peek), finale (full), clue (peek) */
+#hud-sheets .game-help,
+#hud-sheets .game-finale {
+  position: static;
+  inset: auto;
+  display: block;
+  opacity: 1;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: none;
+}
+#hud-sheets .game-help-card { width: auto; padding: 0; color: var(--text); background: none; box-shadow: none; border-radius: 0; }
+#hud-sheets .game-help-title { display: none; }
+#hud-sheets .game-help-list li { border-bottom-color: var(--line); }
+#hud-sheets .game-help-list b { min-width: 72px; font-size: 14px; color: var(--gold); }
+#hud-sheets .game-help-list span,
+#hud-sheets .game-help-note { font-size: 14px; color: var(--text-2); }
+#hud-sheets .game-help-close { min-height: var(--tap); font-size: 15px; }
+/* touch rows on a coarse pointer, key rows on a fine one (3.4) */
+#hud-sheets .game-help-list li.game-touch-help { display: none; }
+@media (pointer: coarse) {
+  #hud-sheets .game-help-list li.game-touch-help { display: flex; }
+  #hud-sheets .game-help-list li.game-key-help { display: none; }
+}
+#hud-sheets .game-finale-frame { max-width: 100%; max-height: none; margin: 8px 0 0; }
+#hud-sheets .game-finale-img { max-height: 52dvh; }
+#hud-sheets .game-finale-text p { font-size: clamp(20px, 4vw, 28px); }
+#hud-sheets .game-clue-sheet p { margin: 0 0 8px; font: 400 15px/1.4 var(--sans); }
+#hud-sheets .game-clue-sheet .game-clue-sheet-label { font: 600 14px/1.2 var(--sans); color: var(--text-2); }
+#hud-sheets .game-clue-sheet .game-clue-sheet-dist { font: 700 14px/1.2 var(--sans); color: var(--gold); }
+
+/* the HUD menu: a popover in the top layer */
+.hud-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 200px;
+  padding: 6px;
+  color: var(--text);
+  background: var(--glass-strong);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(10, 8, 5, 0.5);
+}
+.hud-menu:popover-open { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.hud-menu-item {
+  min-height: var(--tap, 44px);
+  padding: 0 14px;
+  text-align: left;
+  font: 500 15px/1.2 var(--sans);
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.hud-menu-item[aria-checked='true']::after { content: ' ✓'; color: var(--gold); }
+.hud-menu-item:hover { border-color: var(--line); }
+/* groups, icons and the note (hud-one-v1, Changes to the shell 3) */
+.hud-menu-item { display: flex; align-items: center; gap: 10px; }
+.hud-menu-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.hud-menu-kbd { margin-left: auto; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font: inherit; color: var(--text-2); }
+@media (hover: none) and (pointer: coarse) { .hud-menu-kbd { display: none; } }
+.hud-menu-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.hud-menu-group { margin: 8px 14px 2px; font: 700 12px/1.2 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.hud-menu-note { margin: 2px 14px 6px; max-width: 240px; font: italic 400 13px/1.35 var(--sans); color: var(--text-2); }
+
+/* one review footer per sheet (hud-one-v1, Changes to the shell 7) */
+#hud-sheets .hud-sheet-body .hud-foot { margin: 12px 0 0; font: italic 400 14px/1.4 var(--sans); color: var(--text-2); }
+
+.hud-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-banner { transition: none; transform: none; }
+}

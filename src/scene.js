@@ -86,6 +86,20 @@ export const WEATHER_UNIFORMS = {
   lookParams: { value: { x: 0, y: 0, z: 0, w: 0 } },
 };
 
+// ------------------------------------------------------------ game shroud
+// Fog of war (src/game.js; from braga-3d). A world-space reveal mask drawn in
+// the SAME fog chunk every lit material already shares, so unexplored ground,
+// streets, buildings and landmarks all darken together. Off by default
+// (x = 0), so the map is untouched unless the game mode turns it on.
+//   tShroud:     reveal mask, R: 0 undiscovered .. 1 explored
+//   shroudRect:  x0, z0, 1 / width, 1 / depth in world units
+//   shroudParams: x on 0/1, y darkness 0..1, z soft edge, w unused
+export const SHROUD_UNIFORMS = {
+  tShroud: { value: null },
+  shroudRect: { value: { x: 0, y: 0, z: 1, w: 1 } },
+  shroudParams: { value: { x: 0, y: 1, z: 0.5, w: 0 } },
+};
+
 // Declarations for shaders that read the season (lit materials get them
 // through the lights_pars_begin patch below).
 export const SEASON_GLSL = /* glsl */ `
@@ -189,6 +203,27 @@ export function installAtmosphereFog() {
   fogInstalled = true;
   const C = THREE.ShaderChunk;
   WEATHER_UNIFORMS.tCloud.value = cloudTexture();
+  // A blank reveal mask, created before any material compiles so every
+  // fogged material's cloned uniform shares this one GPU source; the game
+  // (createShroud) paints into it in place. shroudParams.x stays 0 until
+  // then, so the map is untouched.
+  const SHROUD_SIZE = 256;
+  const shroudData = new Uint8Array(SHROUD_SIZE * SHROUD_SIZE * 4);
+  for (let i = 0; i < SHROUD_SIZE * SHROUD_SIZE; i++) shroudData[i * 4 + 3] = 255;
+  const blankShroud = new THREE.DataTexture(shroudData, SHROUD_SIZE, SHROUD_SIZE, THREE.RGBAFormat);
+  blankShroud.wrapS = blankShroud.wrapT = THREE.ClampToEdgeWrapping;
+  blankShroud.magFilter = blankShroud.minFilter = THREE.LinearFilter;
+  blankShroud.generateMipmaps = false;
+  blankShroud.colorSpace = THREE.NoColorSpace;
+  blankShroud.needsUpdate = true;
+  // UniformsUtils.clone clones a texture per material, and a clone keeps its
+  // own version counter, so a live-updated mask would never reach the
+  // materials. Returning the same object makes every cloned uniform share
+  // this one texture, and one needsUpdate repaints them all.
+  blankShroud.clone = function clone() {
+    return this;
+  };
+  SHROUD_UNIFORMS.tShroud.value = blankShroud;
   // Tone mapping: ACES with a gentle highlight shoulder. Below 0.75 in linear
   // light the curve is exactly ACES, so mid-tones and the (CPU-mirrored) fog
   // seam are untouched; above it the roll-off keeps specular water and white
@@ -305,6 +340,9 @@ if (cloudShape.z > 0.001) {
   uniform vec3 fogSeaColor;
   uniform vec4 fogMaritime;
   uniform vec4 fogFarFade;
+  uniform sampler2D tShroud;
+  uniform vec4 shroudRect;
+  uniform vec4 shroudParams;
   varying float vFogDepth;
   varying vec3 vFogWorld;
   #ifdef FOG_EXP2
@@ -372,11 +410,20 @@ if (cloudShape.z > 0.001) {
       gl_FragColor.a *= 1.0 - fogFactor;
     #else
       gl_FragColor.rgb = mix( gl_FragColor.rgb, fCol, fogFactor );
+      // fog of war: darken whatever the player has not explored yet
+      if ( shroudParams.x > 0.001 ) {
+        vec2 sUv = ( vFogWorld.xz - shroudRect.xy ) * shroudRect.zw;
+        if ( sUv.x > -0.02 && sUv.x < 1.02 && sUv.y > -0.02 && sUv.y < 1.02 ) {
+          float reveal = texture2D( tShroud, clamp( sUv, 0.0, 1.0 ) ).r;
+          float hide = ( 1.0 - smoothstep( 0.0, max( shroudParams.z, 0.05 ), reveal ) ) * shroudParams.x * shroudParams.y;
+          gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( 0.012, 0.018, 0.040 ), clamp( hide, 0.0, 1.0 ) );
+        }
+      }
     #endif
   }
 #endif`;
   for (const lib of Object.values(THREE.ShaderLib)) {
-    if (lib.uniforms?.fogColor) Object.assign(lib.uniforms, FOG_UNIFORMS, WEATHER_UNIFORMS);
+    if (lib.uniforms?.fogColor) Object.assign(lib.uniforms, FOG_UNIFORMS, WEATHER_UNIFORMS, SHROUD_UNIFORMS);
   }
 }
 
@@ -1718,4 +1765,81 @@ export function createGround(terrain, { lite = false, district = null, stepM = 3
     uniforms.uHasLandW.value = 1;
   };
   return mesh;
+}
+
+// ------------------------------------------------------------ game shroud
+// Fog-of-war mask (src/game.js). A small reveal texture over the terrain
+// rectangle, painted as the player explores. The shared fog chunk samples
+// it, so every lit surface darkens where the mask is still zero. `stamp`
+// only ever brightens (exploration is permanent); call flush() once per
+// frame after stamping.
+export function createShroud(bounds, { size = 256 } = {}) {
+  const w = Math.max(bounds.x1 - bounds.x0, 1);
+  const d = Math.max(bounds.zS - bounds.zN, 1);
+  // reuse the mask created in installAtmosphereFog: every fogged material
+  // already samples its Source, so painting in place reaches them all
+  const tex = SHROUD_UNIFORMS.tShroud.value;
+  const data = tex.image.data;
+  const n = tex.image.width;
+  if (n !== size) console.warn(`[porto] shroud size ${size} != ${n}`);
+  const SZ = n;
+  for (let i = 0; i < SZ * SZ; i++) data[i * 4] = 0; // start hidden
+  tex.needsUpdate = true;
+  SHROUD_UNIFORMS.shroudRect.value = { x: bounds.x0, y: bounds.zN, z: 1 / w, w: 1 / d };
+  let dirty = false;
+
+  // Paint a soft disc of "explored" at a world point. radius is in world
+  // units (1 unit = 4 m); strength 0..1 scales the peak.
+  function stamp(x, z, radius, strength = 1) {
+    const px = ((x - bounds.x0) / w) * SZ;
+    const pz = ((z - bounds.zN) / d) * SZ;
+    const rx = (radius / w) * SZ;
+    const rz = (radius / d) * SZ;
+    const r = Math.max(rx, rz, 0.75);
+    const i0 = Math.max(0, Math.floor(px - r));
+    const i1 = Math.min(SZ - 1, Math.ceil(px + r));
+    const j0 = Math.max(0, Math.floor(pz - r));
+    const j1 = Math.min(SZ - 1, Math.ceil(pz + r));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const dx = (i + 0.5 - px) / r;
+        const dz = (j + 0.5 - pz) / r;
+        const t = 1 - Math.hypot(dx, dz);
+        if (t <= 0) continue;
+        const v = Math.round(255 * strength * Math.min(1, t * 1.7));
+        const k = (j * SZ + i) * 4;
+        if (v > data[k]) {
+          data[k] = v;
+          dirty = true;
+        }
+      }
+    }
+  }
+  function flush() {
+    if (!dirty) return;
+    tex.needsUpdate = true;
+    dirty = false;
+  }
+  // turn the term on (game running) or off (map untouched)
+  function set(on) {
+    SHROUD_UNIFORMS.shroudParams.value.x = on ? 1 : 0;
+  }
+  function reset() {
+    for (let i = 0; i < SZ * SZ; i++) data[i * 4] = 0;
+    dirty = true;
+    flush();
+  }
+  // exploration share at a world point, for tests (0..1)
+  function revealAt(x, z) {
+    const i = Math.min(SZ - 1, Math.max(0, Math.floor(((x - bounds.x0) / w) * SZ)));
+    const j = Math.min(SZ - 1, Math.max(0, Math.floor(((z - bounds.zN) / d) * SZ)));
+    return data[(j * SZ + i) * 4] / 255;
+  }
+  // share of the map explored so far (0..1), for the "discovered" readout
+  function revealFraction() {
+    let n = 0;
+    for (let i = 0; i < SZ * SZ; i++) if (data[i * 4] > 140) n++;
+    return n / (SZ * SZ);
+  }
+  return { texture: tex, stamp, flush, set, reset, revealAt, revealFraction, params: SHROUD_UNIFORMS.shroudParams.value, rect: SHROUD_UNIFORMS.shroudRect.value, size: SZ, bounds };
 }
