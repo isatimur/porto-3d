@@ -252,6 +252,14 @@ html[data-hud='phone-p'] .hud-sheet {
   border-radius: 18px;
 }
 html[data-hud='phone-p'] .hud-sheet[data-height='peek'] { height: min(30dvh, 220px); }
+/* the game intro is taller than a peek: it grows to its content (its button
+   stays whole) up to 70% of the screen, then its body scrolls; it keeps
+   clear of the safe-area inset */
+html[data-hud='phone-p'] .hud-sheet[data-height='peek']:has(.game-help-card) {
+  height: auto;
+  max-height: min(70dvh, calc(100dvh - var(--sa-t) - var(--sa-b) - 160px));
+  padding-bottom: var(--sa-b);
+}
 html[data-hud='phone-p'] .hud-sheet[data-height='full'] { height: 85dvh; bottom: 0; border-radius: 18px 18px 0 0; left: 0; right: 0; padding-bottom: var(--sa-b); }
 html[data-hud='phone-p'] .hud-sheet-handle {
   display: block; flex: none; align-self: center;
@@ -283,6 +291,15 @@ html[data-hud='desktop'] .hud-sheet {
 html[data-hud='tablet'] #hud[data-sheet],
 html[data-hud='desktop'] #hud[data-sheet] { padding-right: calc(var(--g) + var(--sa-r) + var(--panel-w)); }
 html[data-hud='phone-l'] #hud[data-sheet] { padding-right: calc(var(--sa-r) + var(--panel-w)); }
+/* with the panel open the middle column is too narrow for the clue (one letter
+   a line): the clue takes its own row under the top row, as on phone-p */
+html[data-hud='tablet'] #hud[data-mode='game'][data-sheet],
+html[data-hud='desktop'] #hud[data-mode='game'][data-sheet] {
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: 'tl . tr' 'tc tc tc' '. . rc' 'bl bc br';
+}
+html[data-hud='tablet'] #hud[data-mode='game'][data-sheet][data-hand='left'],
+html[data-hud='desktop'] #hud[data-mode='game'][data-sheet][data-hand='left'] { grid-template-areas: 'tl . tr' 'tc tc tc' '. . rc' 'br bc bl'; }
 html[data-hud='phone-l'] #hud[data-sheet] .hud-slot[data-slot='tr'],
 html[data-hud='phone-l'] #hud[data-sheet] .hud-slot[data-slot='rc'],
 html[data-hud='phone-l'] #hud[data-sheet] .hud-slot[data-slot='br'] { display: none; }
@@ -501,7 +518,7 @@ html[data-hud='desktop'] #hud .game-chip .game-level-track { display: block; fle
   -webkit-backdrop-filter: none;
 }
 #hud .game-arrow { width: 30px; height: 30px; }
-#hud .game-mission-text { flex: 1 1 auto; min-width: 0; }
+#hud .game-mission-text { flex: 1 1 140px; min-width: 96px; }
 #hud .game-clue-label { display: none; }
 #hud .game-clue { font-size: 14px; line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hud .game-distance { margin-top: 2px; font-size: 12px; }

@@ -483,10 +483,11 @@ export function createGameHud({ onExit, onGo, onAction, onFlight, shell = null }
       countEl.textContent = `${n} / ${tiles.length}`;
       if (chipCount) chipCount.textContent = countEl.textContent;
     },
-    setClue({ clue, name, distanceM, bearing, step }) {
+    // `done` is the finale objective: it fills the line the distance uses
+    setClue({ clue, name, distanceM, bearing, step, done }) {
       if (clueEl.textContent !== clue) clueEl.textContent = clue;
       if (step) clueLabel.textContent = `${t('Подсказка')} · ${step}`;
-      const dist = name ? `${name} · ${Math.round(distanceM)} ${t('м')}` : '';
+      const dist = done || (name ? `${name} · ${Math.round(distanceM)} ${t('м')}` : '');
       if (distEl.textContent !== dist) distEl.textContent = dist;
       if (bearing != null) arrowEl.style.transform = `rotate(${(bearing * 180) / Math.PI}deg)`;
       if (clueSheet) {

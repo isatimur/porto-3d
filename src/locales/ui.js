@@ -222,7 +222,7 @@ export const messages = {
   'ЦЕПОЧКА': ['CADEIA', 'CHAIN'], 'Цепочка!': ['Cadeia!', 'Chain!'], 'Уровень': ['Nível', 'Level'],
   'ЗОЛОТО': ['OURO', 'GOLD'], 'СЕРЕБРО': ['PRATA', 'SILVER'], 'БРОНЗА': ['BRONZE', 'BRONZE'],
   'Облёт цели': ['A orbitar o alvo', 'Orbiting the target'], 'Весь город': ['A cidade inteira', 'The whole city'], 'Эхо!': ['Eco!', 'Echo!'],
-  'Осколок найден': ['Fragmento encontrado', 'Shard found'], 'Панно собрано!': ['Painel completo!', 'Mural complete!'], 'Осколок': ['Fragmento', 'Shard'],
+  'Осколок найден': ['Fragmento encontrado', 'Shard found'], 'Панно собрано!': ['Painel completo!', 'Mural complete!'], 'Панно собрано! Выйди и исследуй город': ['Painel completo! Sai e explora a cidade', 'Mural complete! Exit and explore the city'], 'Осколок': ['Fragmento', 'Shard'],
   'очки': ['pontos', 'points'], 'Ур.': ['Nív.', 'Lv.'], 'серия': ['série', 'streak'], 'Подсказка': ['Pista', 'Clue'],
   'К осколку': ['Ao fragmento', 'To the shard'], 'Сканируем осколок…': ['A analisar o fragmento…', 'Scanning the shard…'],
   'Сенсорное управление': ['Controlos táteis', 'Touch controls'], 'Направление полёта': ['Direção do voo', 'Flight direction'],
@@ -239,5 +239,23 @@ export const messages = {
   // the phone map screen (src/phone-v2.js)
   'Навигация': ['Navegação', 'Navigation'], 'Источники данных и лицензии': ['Fontes e licenças dos dados', 'Data sources and licences'],
   'Сегодня': ['Hoje', 'Today'], 'Учить': ['Aprender', 'Learn'], 'Офлайн': ['Offline', 'Offline'], 'Сохранено': ['Guardado', 'Saved'],
+  // "Walk here" on the place card and the first-run guide (src/first-run.js).
+  // pt-PT: tu form, a + infinitive, ecrã (not tela), rato (not mouse).
+  'Как добраться ↗': ['Como chegar ↗', 'Directions ↗'],
+  'Войти в прогулку у этого места': ['Começar o passeio a pé neste local', 'Start a walk at this place'],
+  'Добро пожаловать в Порту': ['Bem-vindo ao Porto', 'Welcome to Porto'],
+  'Двигайте карту': ['Move o mapa', 'Move the map'],
+  'Тяните мышью, чтобы повернуть карту. Колесо меняет масштаб.': ['Arrasta com o rato para rodar o mapa. A roda aproxima e afasta.', 'Drag with the mouse to turn the map. The wheel zooms.'],
+  'Ведите одним пальцем, чтобы повернуть карту. Двумя пальцами меняйте масштаб.': ['Desliza com um dedo para rodar o mapa. Com dois dedos, aproxima e afasta.', 'Swipe with one finger to turn the map. Pinch with two fingers to zoom.'],
+  'Выйдите на улицу': ['Sai para a rua', 'Step into the street'],
+  'Нажмите «Пешком» и идите по улицам клавишами WASD.': ['Carrega em «A pé» e percorre as ruas com as teclas WASD.', 'Press «Walk» and move through the streets with the WASD keys.'],
+  'Нажмите «Пешком» и ведите большим пальцем по экрану.': ['Toca em «A pé» e usa o polegar no ecrã para andar.', 'Tap «Walk» and use your thumb on the screen to move.'],
+  'Играйте и узнавайте': ['Joga e descobre', 'Play and learn'],
+  'Попробуйте игру и маршруты с заданиями: так город запоминается.': ['Experimenta o jogo e os percursos com desafios: assim a cidade fica na memória.', 'Try the game and the quest routes: that is how the city sticks.'],
+  'Шаг {n} из {total}': ['Passo {n} de {total}', 'Step {n} of {total}'],
+  'Дальше': ['Seguinte', 'Next'],
+  'Назад': ['Anterior', 'Back'],
+  'Пропустить': ['Saltar', 'Skip'],
+  'Начать': ['Começar', 'Start'],
   'Понятно': ['Entendido', 'Got it'], 'Звук': ['Som', 'Sound'], 'Кольца': ['Anéis', 'Rings'], 'Искры': ['Faíscas', 'Sparks'], 'Лучший': ['Melhor', 'Best'],
 };
