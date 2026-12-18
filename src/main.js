@@ -14,6 +14,7 @@ import { buildStreetGround, EDGE_M as SG_EDGE_M } from './street-ground.js';
 import { buildLandmarks, LAMP_UNIFORM } from './landmarks.js';
 import { buildBuildings, BUILDING_UNIFORMS, setBuildingsLite } from './buildings.js';
 import { buildNature, buildNatureBase } from './nature.js';
+import { walkRequest } from './walk-aim.js';
 import { WALK_LOD, WALK_FAR_U, walkTiersU, walkCasts } from './walk-lod.js';
 import { createEffects } from './effects.js';
 import { createIntro } from './intro.js';
@@ -1106,6 +1107,7 @@ async function start() {
     // callout card: «Подробнее» opens the full panel; «360°» the viewer
     // (an image) or the panel's 360° tab (a video)
     onMore: () => showPanel(),
+    onWalkHere: (place) => walkHere(place),
     onPanoCallout: (p, from) => {
       if (p.type === 'image') panorama.open(p, from);
       else {
@@ -1709,6 +1711,7 @@ async function start() {
           // the card belongs to the map view: the walk ends, then the place opens
           onPlace: (i) => select(i),
           reducedMotion,
+          night: () => atmosphere.night,
           bounds: terrain.bounds,
           // the river, the ponds and the docks (nature.json water areas)
           water: () => (walkWater ??= natureBase?.areas.filter((a) => a.k === 'water').map((a) => a.rings[0]) ?? null),
@@ -1820,7 +1823,16 @@ async function start() {
   gameBtn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v9h-11z" /><path d="M5.2 6.3h1.4M5.2 9.4h3.6M11.6 5.4v3.4" /></svg><span class="mode-label">${t('Игра')}</span>`;
   mountTool(gameBtn, 'modes', { closes: true });
   gameBtn.addEventListener('click', () => (game?.active ? game.stop() : startMode('game')));
-  // arg: the history route's id (#quest=<id>)
+  // "Walk here" on a place card: walk mode at the nearest free lane to the
+  // place, facing it (walk.start snaps to a lane)
+  function walkHere(place) {
+    const req = walkRequest(place, project);
+    if (!req) return false;
+    startMode('walk', { at: req.at });
+    return true;
+  }
+  debug.walkHere = walkHere;
+  // arg: the history route's id (#quest=<id>); for walk, { at, heading }
   function startMode(name, arg) {
     const request = ++modeRequest;
     questLoading = false;
@@ -1865,9 +1877,9 @@ async function start() {
           // the /play page does. From a close view it starts where the
           // camera looks.
           const overview = camera.position.distanceTo(rig.controls.target) > 250;
-          const ws = overview ? CITY.walk_start : null;
-          const at = ws ? project(ws.lat, ws.lon) : null;
-          if (!instance.start(at, ws ? (ws.headingDeg ?? 90) * (Math.PI / 180) : null, !!ws)) ui.toast(t('Здесь нет улицы рядом. Выберите другое место.'), 4000);
+          const ws = !arg?.at && overview ? CITY.walk_start : null;
+          const at = arg?.at ?? (ws ? project(ws.lat, ws.lon) : null);
+          if (!instance.start(at, ws ? (ws.headingDeg ?? 90) * (Math.PI / 180) : (arg?.heading ?? null), !!ws)) ui.toast(t('Здесь нет улицы рядом. Выберите другое место.'), 4000);
           setHash(currentHash());
         })
         .catch(() => {
@@ -2729,6 +2741,10 @@ async function start() {
     marks.setIdleGate(() => !rig.flying && (debug.frameMs ?? 0) < 22, performance.now() + 2500);
     mark('ready');
     debug.ready = true;
+    // first visit only: a short skippable guide, never before the scene is ready
+    import('./first-run.js').then(({ initFirstRun }) => {
+      debug.firstRun = initFirstRun({ kiosk: false, play: PLAY, isReady: () => !intro?.active });
+    }).catch(() => {});
     // optional art-pack textures (roof tiles, calçada), after ready and off on P and S
     import('./art-pack.js').then((m) => m.startArtPack({ cls: perf.cls, renderer })).then((r) => (debug.artPack = r)).catch(() => {});
     // from here the governor judges frames (after a 2.5 s warm-up for the

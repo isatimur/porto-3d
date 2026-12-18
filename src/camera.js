@@ -6,6 +6,7 @@
 // never integrates it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { flySpeed as flyTopSpeed, roofFloor, liftToFloor } from './fly-math.js';
 
 const MAP_LIMIT = 1700;
 const REACH_MARGIN = 300; // world units kept around a flight destination outside MAP_LIMIT
@@ -18,6 +19,14 @@ const IDLE_MS = 2200;
 // ease: time to about 95 % of the wanted velocity. margin: the soft wall
 // past the terrain rectangle, where outward motion fades to zero.
 export const FLY = { perHeight: 0.6, min: 20, max: 600, vertical: 0.8, easeIn: 0.25, easeOut: 0.35, margin: 250, ceiling: 2400, resumeMs: 2000, look: 0.0035 };
+
+// The game drone: slower (100 km/h at street height, 350 km/h at most; the
+// map flight is 290 km/h at street height and 660 km/h up high), and it stays
+// above roofs (setGameMode takes the roof lookup).
+export const FLY_GAME = { ...FLY, perHeight: 0.35, min: 7, max: 24 };
+const ROOF_CLEARANCE = 1.5; // world units (6 m) above a roof
+const ROOF_AHEAD = 0.6; // seconds of look-ahead for the roof floor
+const ROOF_TAU = 0.1; // seconds, how fast the camera climbs over a roof
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -104,8 +113,7 @@ export function createCameraRig(camera, dom, heightAt, { reducedMotion, onFlight
     const cam = camera.position;
     const tgt = controls.target;
     const ground = heightAt(cam.x, cam.z);
-    const base = THREE.MathUtils.clamp(FLY.perHeight * Math.max(0, cam.y - ground), FLY.min, FLY.max);
-    const speed = base * flyIn.mult; // the multiplier after the clamp
+    const speed = flyTopSpeed(cam.y - ground, flyIn.mult, gameMode ? FLY_GAME : FLY);
     // heading: camera to target on the ground plane; straight down: screen up
     _fwd.subVectors(tgt, cam).setY(0);
     if (_fwd.lengthSq() < 1e-6) _fwd.setFromMatrixColumn(camera.matrixWorld, 1).setY(0);
@@ -139,6 +147,16 @@ export function createCameraRig(camera, dom, heightAt, { reducedMotion, onFlight
     }
     cam.add(_step);
     tgt.add(_step);
+    // game: stay above the roofs; the target rises with the camera, so the pitch holds
+    if (roofAt) {
+      const roofY = roofFloor(roofAt, cam.x, cam.z, vel.x, vel.z, ROOF_AHEAD, ROOF_CLEARANCE);
+      const lifted = liftToFloor(cam.y, roofY, dt, ROOF_TAU, 4);
+      if (lifted > cam.y) {
+        tgt.y += lifted - cam.y;
+        cam.y = lifted;
+        if (vel.y < 0) vel.y = 0;
+      }
+    }
     // A target under the ground slides back along the view ray to where the
     // ray meets the ground: the pitch holds, so the camera can come down to
     // the floor. (Lifting the target instead tips the view up to the polar
@@ -182,15 +200,16 @@ export function createCameraRig(camera, dom, heightAt, { reducedMotion, onFlight
   // sphere of the current distance; OrbitControls then sees an ordinary target.
   let look = null;
   let gameMode = false;
+  let roofAt = null; // (x, z) -> roof height; game mode only
   const _o = new THREE.Vector3();
   const _sph = new THREE.Spherical();
   dom.addEventListener(
     'pointerdown',
     (e) => {
       let want = false;
-      if (!tour && e.pointerType !== 'touch') {
-        if (gameMode) want = e.button === 0; // left drag turns the drone
-        else want = flyEngaged(performance.now()) && (e.button === 2 || (e.button === 0 && e.ctrlKey));
+      if (gameMode) want = !look && e.button === 0; // a drag, touch too, turns the drone in place
+      else if (!tour && e.pointerType !== 'touch') {
+        want = flyEngaged(performance.now()) && (e.button === 2 || (e.button === 0 && e.ctrlKey));
       }
       // OrbitControls reads these in its own pointerdown (later, bubble
       // phase): switching them off leaves it idle during a look drag
@@ -520,8 +539,9 @@ export function createCameraRig(camera, dom, heightAt, { reducedMotion, onFlight
     cancelFlight,
     flyBounds: bounds,
     // game mode: plain left-drag turns the view (src/game.js); pan is off
-    setGameMode(on) {
+    setGameMode(on, roof = null) {
       gameMode = !!on;
+      roofAt = gameMode ? roof : null;
       controls.enablePan = !gameMode;
       controls.enableRotate = true;
     },

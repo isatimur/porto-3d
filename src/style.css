@@ -1646,6 +1646,9 @@ body.is-intro .fly-keys, body.is-cinema .fly-keys, body.is-story .fly-keys, .is-
 .callout-facts li { position: relative; padding-left: 14px; font-size: 12.5px; line-height: 1.4; color: #3c4a63; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .callout-facts li::before { content: ''; position: absolute; left: 1px; top: 6px; width: 5px; height: 5px; background: var(--cob); transform: rotate(45deg); }
 .callout-acts { display: flex; gap: 8px; margin-top: 13px; }
+.callout-dir { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; font: 500 12px/1.4 var(--sans); color: var(--cob); text-underline-offset: 3px; }
+.callout-dir:hover { color: var(--cob-d); }
+.callout-dir:focus-visible { outline: 2px solid var(--cob-d); outline-offset: 2px; }
 .btn-primary, .btn-ghost { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 13px; font: 600 13.5px/1 var(--sans); border-radius: 8px; cursor: pointer; text-decoration: none; white-space: nowrap; }
 .btn-primary { flex: 1; color: #fff; background: var(--cob); border: 0; }
 .btn-primary:hover { background: var(--cob-d); }

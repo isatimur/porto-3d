@@ -495,6 +495,40 @@ export function createGame(ctx) {
     }
   }
 
+  // The clue bar (the HUD's tc slot) paints over the label layer. A label that
+  // would sit under it moves down to just below the bar. The labels are placed
+  // by the CSS2D renderer through an inline transform; we read the anchor point
+  // from it and offset the label with `top` (no layout read for far labels).
+  const LABEL_GAP = 6;
+  const LABEL_XFORM = /translate\((-?[\d.e+-]+)px,\s*(-?[\d.e+-]+)px\)/;
+  const LABEL_MAX_H = 80; // the tallest label (with a thumbnail) is about 40 px
+  let clueBar = null; // the bar's rect, or null when no bar shows
+  function measureClueBar() {
+    const tc = document.querySelector('#hud .hud-slot[data-slot="tc"]');
+    clueBar = tc && !tc.hidden && tc.getClientRects().length ? tc.getBoundingClientRect() : null;
+  }
+  function keepLabelsBelowClueBar() {
+    measureClueBar(); // one rect read a frame: the bar moves with the layout and the objective
+    for (const it of items) {
+      const el = it.labelEl;
+      if (!el) continue;
+      let shift = 0;
+      const m = clueBar && el.style.display !== 'none' ? LABEL_XFORM.exec(el.style.transform) : null;
+      const x = m ? +m[1] : 0;
+      const bottom = m ? +m[2] : 0;
+      // only a label near the bar needs its size (a layout read); the thumbnail
+      // can change the size after the first frame, so it is never cached
+      if (m && bottom > clueBar.top && bottom - LABEL_MAX_H < clueBar.bottom + LABEL_GAP) {
+        const top = bottom - el.offsetHeight;
+        const half = el.offsetWidth / 2;
+        // only a label that reaches into the bar moves; one wholly above stays
+        if (x + half > clueBar.left && x - half < clueBar.right && top < clueBar.bottom + LABEL_GAP) shift = Math.round(clueBar.bottom + LABEL_GAP - top);
+      }
+      const css = shift ? `${shift}px` : '';
+      if (el.style.top !== css) el.style.top = css;
+    }
+  }
+
   // Hide landmark labels under the fog; they fade in as their area is
   // uncovered, so the city is genuinely discovered. The current target
   // always stays visible.
@@ -636,7 +670,7 @@ export function createGame(ctx) {
     // to 40 m so a shard can actually be reached (restored on stop)
     rig.controls.minDistance = 10;
     // plain left-drag turns the view while the game runs
-    rig.setGameMode?.(true);
+    rig.setGameMode?.(true, sky ? (x, z) => sky.at(x, z, 0) : null);
     // clear the fog except the start; stamps reveal as the player flies
     shroud.reset();
     shroud.set(true);
@@ -718,7 +752,11 @@ export function createGame(ctx) {
     camera.fov = BASE_FOV;
     camera.updateProjectionMatrix();
     audio.stopAmbient();
-    for (const it of items) it.labelEl?.classList.remove('is-unexplored');
+    for (const it of items) {
+      it.labelEl?.classList.remove('is-unexplored');
+      if (it.labelEl) it.labelEl.style.top = '';
+    }
+    clueBar = null;
     if (savedTime) ctx.setTime?.(savedTime);
     ctx.onExit?.();
   }
@@ -756,7 +794,7 @@ export function createGame(ctx) {
   function complete() {
     audio.complete();
     hud.banner(t('Панно собрано!'));
-    hud.setClue({ clue: t('Панно собрано!'), name: '', distanceM: 0, bearing: null });
+    hud.setClue({ clue: t('Панно собрано!'), name: '', distanceM: 0, bearing: null, done: t('Панно собрано! Выйди и исследуй город') });
     hud.finale(config?.mural ? assetUrl(config.mural) : null, score); // Porto has no mural image
     shroud.stamp(0, 0, 1e5); // reveal the whole map
     shroud.flush();
@@ -913,6 +951,7 @@ export function createGame(ctx) {
       labelT = 0;
       updateLabels();
     }
+    keepLabelsBelowClueBar();
 
     // echo cooldown
     if (echoCd > 0) {

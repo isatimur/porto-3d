@@ -501,6 +501,7 @@ export function createUI(landmarks, routes, h) {
     onMore: () => h.onMore?.(),
     onClose: () => h.onClose(),
     onPano: (p, from) => h.onPanoCallout?.(p, from),
+    onWalk: (l) => h.onWalkHere?.(l),
   });
 
   const toastEl = $('#toast');
@@ -789,7 +790,7 @@ export function createAtmosphere() {
 //   desktop: beside the pin, on the side with room (sticky, flips when
 //            the other side is the only one that fits), kept on screen;
 //   <= 900 px: docked at the bottom; the line rises to the pin.
-export function createCallout({ onMore, onClose, onPano }) {
+export function createCallout({ onMore, onClose, onPano, onWalk }) {
   const card = $('#callout');
   const leader = $('#callout-leader');
   if (!card || !leader) return { show() {}, hide() {}, place() {}, get open() { return false; } };
@@ -799,6 +800,8 @@ export function createCallout({ onMore, onClose, onPano }) {
   const img = $('#callout-img');
   const pano = $('#callout-pano');
   const walk = $('#callout-walk');
+  const dir = $('#callout-dir');
+  walk.addEventListener('click', () => shown && onWalk?.(shown));
   let shown = null;
   let side = 1; // 1: card right of the pin, -1: left
   let w = 0;
@@ -838,8 +841,9 @@ export function createCallout({ onMore, onClose, onPano }) {
       $('#callout-facts').replaceChildren(...facts.map((f) => el('li', '', f)));
       $('#callout-facts').hidden = !facts.length;
       pano.hidden = !l.panorama;
-      walk.href = `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lon}&travelmode=walking`;
-      walk.title = t('Пешком в Google Картах ↗');
+      dir.href = `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lon}&travelmode=walking`;
+      dir.title = t('Пешком в Google Картах ↗');
+      walk.title = t('Войти в прогулку у этого места');
       side = 1;
     }
     card.hidden = false;
