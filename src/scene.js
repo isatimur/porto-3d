@@ -410,13 +410,20 @@ if (cloudShape.z > 0.001) {
       gl_FragColor.a *= 1.0 - fogFactor;
     #else
       gl_FragColor.rgb = mix( gl_FragColor.rgb, fCol, fogFactor );
-      // fog of war: darken whatever the player has not explored yet
+      // fog of war: veil whatever the player has not explored yet. The veil is
+      // a soft mist: the lit colour drained of saturation, then blended toward
+      // the sky fog colour (not black), so it reads as unexplored by day and
+      // by night without painting holes.
       if ( shroudParams.x > 0.001 ) {
         vec2 sUv = ( vFogWorld.xz - shroudRect.xy ) * shroudRect.zw;
         if ( sUv.x > -0.02 && sUv.x < 1.02 && sUv.y > -0.02 && sUv.y < 1.02 ) {
           float reveal = texture2D( tShroud, clamp( sUv, 0.0, 1.0 ) ).r;
           float hide = ( 1.0 - smoothstep( 0.0, max( shroudParams.z, 0.05 ), reveal ) ) * shroudParams.x * shroudParams.y;
-          gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( 0.012, 0.018, 0.040 ), clamp( hide, 0.0, 1.0 ) );
+          vec3 sCol = gl_FragColor.rgb;
+          float sLum = dot( sCol, vec3( 0.299, 0.587, 0.114 ) );
+          vec3 sMist = mix( mix( sCol, vec3( sLum ), 0.75 ), fogColor, 0.6 );
+          sMist = sMist * 0.85 + 0.06 * fogColor + 0.03;
+          gl_FragColor.rgb = mix( sCol, sMist, clamp( hide, 0.0, 1.0 ) );
         }
       }
     #endif
