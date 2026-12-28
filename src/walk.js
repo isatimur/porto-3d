@@ -55,6 +55,15 @@ const RIDE_TURN = 2.2; // radians per second at full speed
 const RIDE_BODY = 0.4 * M;
 const RIDE_DECK = 0.18 * M; // the rider stands on the deck
 const RIDE_CAM = 6.5 * M; // the chase camera's distance
+const SADDLE_EYE = 1.62 * M;
+const SADDLE_PITCH = -0.19;
+const SADDLE_FOV = { landscape: 66, portrait: 80 };
+const SLOPE_SPAN = 1.6 * M;
+const GRADE_SPAN = 8 * M;
+const SLOPE_LIMIT = 0.3;
+const DECK_ABOVE_LAND = 3 * M;
+const DECK_EDGE_DROP = 1 * M;
+const BANK_ABOVE_WATER = 2 * M;
 
 // distance from a point to an outline ([{x, z}]), world units
 function outlineDistance(pts, x, z) {
@@ -89,13 +98,22 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
   // paved square is drawn over it (a bridge, a quay).
   let wet = null;
   let wetRings = null;
+  let basins = [];
   const wetAt = (x, z) => {
     const rings = water();
     if (rings !== wetRings) {
       wetRings = rings;
       wet = rings?.length ? createCollider(rings) : null;
+      basins = (rings ?? []).map((ring) => ({
+        shape: createCollider([ring]),
+        level: ring.reduce((low, p) => Math.min(low, heightAt(p.x, p.z)), Infinity),
+      }));
     }
-    return (!!wet && wet.inside(x, z) && !pavedAt(x, z)) || inModel(x, z);
+    return (!!wet && wet.inside(x, z) && !pavedAt(x, z) && !aboveBasin(x, z)) || inModel(x, z);
+  };
+  const aboveBasin = (x, z) => {
+    const land = heightAt(x, z);
+    return basins.every(({ shape, level }) => land > level + BANK_ABOVE_WATER || !shape.inside(x, z));
   };
   // The solid models as a mask of 0.5 m cells, from their triangles above
   // head height (walls, roofs, the ceiling of an arcade). Built when the
@@ -239,7 +257,7 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
   // the walker climbs it, the eye eases up. A deck or a ceiling overhead is
   // higher than this.
   const CLIMB = 1.8 * M;
-  const CLIMBS = /^(quays-|landmark-)/;
+  const CLIMBS = /^(quays-|landmark-(?!ponte-))/;
   const DECKS = /^quays-/;
   let surf = null; // { tri: Float32Array, grid: Map, x, z, key }
   const _sphere = new THREE.Sphere();
@@ -739,7 +757,12 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
       return true;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    if (e.code === 'KeyV' && !e.repeat) {
+    if (ride?.vehicle && e.code === 'Space') {
+      held.add(e.code);
+      e.preventDefault();
+      return true;
+    }
+    if (e.code === 'KeyV' && !e.repeat && !ride?.vehicle) {
       setView(view === 'first' ? 'third' : 'first');
       return true;
     }
@@ -755,7 +778,7 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
   // at: { x, z } world units; default: where the orbit camera looks
   // exact: a chosen start (Porto's walk_start): the free point nearest to it,
   // not the nearest walk lane
-  function start(at = null, heading = null, exact = false) {
+  function start(at = null, heading = null, exact = false, hint = true) {
     if (active) return true;
     const from = at || rig.controls.target;
     loadHero();
@@ -803,7 +826,7 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     onEnter?.();
     place(0);
     // HUD: the hint for the primary pointer, once per device
-    if (hud && !hud.hintSeen) {
+    if (hint && hud && !hud.hintSeen) {
       const coarse = window.matchMedia('(pointer: coarse)').matches;
       hud.say(coarse ? t('Стик — идти, за кольцо — бегом, проведите по экрану — смотреть') : t('WASD — идти, мышь — смотреть, Shift — бегом, V — вид'), { ms: 8000 });
       hud.hintSeen = true;
@@ -877,6 +900,7 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     const fx = Math.sin(yaw), fz = -Math.cos(yaw);
     camera.up.set(0, 1, 0);
     const feet = eyeY - EYE + (ride ? RIDE_DECK : 0);
+    if (ride?.vehicle) return void placeSaddle(dt, eyeY - EYE);
     figure.root.position.set(pos.x, feet, pos.z);
     figure.root.rotation.y = -faceYaw;
     nightFx.apply(night());
@@ -924,13 +948,80 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     rig.controls.target.set(ax, heightAt(ax, az), az);
   }
 
+  const saddle = { slope: 0, grade: 0 };
+  function slopeAhead(heading, span) {
+    const fx = Math.sin(heading) * span, fz = -Math.cos(heading) * span;
+    const rise = surfaceAt(pos.x + fx, pos.z + fz, feetY) - surfaceAt(pos.x - fx, pos.z - fz, feetY);
+    return THREE.MathUtils.clamp(rise / (2 * span), -SLOPE_LIMIT, SLOPE_LIMIT);
+  }
+  function saddleFov() {
+    const want = camera.aspect >= 1 ? SADDLE_FOV.landscape : SADDLE_FOV.portrait;
+    if (camera.fov === want) return;
+    camera.fov = want;
+    camera.updateProjectionMatrix();
+  }
+  function placeSaddle(dt, feet) {
+    saddleFov();
+    const c = Math.cos(pitch);
+    const eye = feet + SADDLE_EYE;
+    const fx = Math.sin(yaw), fz = -Math.cos(yaw);
+    const back = SADDLE_EYE * Math.sin(Math.atan(saddle.slope));
+    const ex = pos.x - Math.sin(ride.heading) * back, ez = pos.z + Math.cos(ride.heading) * back;
+    camera.position.set(ex, eye, ez);
+    _look.set(ex + fx * c, eye + Math.sin(pitch), ez + fz * c);
+    camera.lookAt(_look);
+    camera.rotateZ(ride.vehicle.cameraRoll());
+    ride.vehicle.place(dt, { x: pos.x, y: feet, z: pos.z, heading: ride.heading, slope: Math.atan(saddle.slope) });
+    const ax = pos.x + fx * AHEAD, az = pos.z + fz * AHEAD;
+    rig.controls.target.set(ax, heightAt(ax, az), az);
+  }
+  const onDeck = () => feetY - heightAt(pos.x, pos.z) > DECK_ABOVE_LAND;
+  function moveOnDeck(dx, dz) {
+    const holds = (x, z) => surfaceAt(x, z, feetY) > feetY - DECK_EDGE_DROP;
+    for (const [mx, mz] of [[dx, dz], [dx, 0], [0, dz]]) {
+      if (holds(pos.x + mx * 3, pos.z + mz * 3) && holds(pos.x + mx, pos.z + mz)) return { x: pos.x + mx, z: pos.z + mz };
+    }
+    return { x: pos.x, z: pos.z };
+  }
+  function vehicleStep(dt, turn, throttle) {
+    const v = ride.vehicle;
+    const brake = held.has('Space');
+    saddle.slope += (slopeAhead(ride.heading, SLOPE_SPAN) - saddle.slope) * Math.min(1, dt * 5);
+    saddle.grade += (slopeAhead(ride.heading, GRADE_SPAN) - saddle.grade) * Math.min(1, dt * 5);
+    const { speed, yawRate } = v.step(dt, { throttle, turn, brake, sprint: held.has('ShiftLeft') || held.has('ShiftRight') || stick.r > 1, grade: saddle.grade });
+    ride.heading += yawRate * dt;
+    yaw += yawRate * dt;
+    const step = speed * M * dt;
+    const from = { x: pos.x, z: pos.z };
+    const dx = Math.sin(ride.heading) * step, dz = -Math.cos(ride.heading) * step;
+    const next = onDeck() ? moveOnDeck(dx, dz) : collider.move(pos.x, pos.z, dx, dz, RIDE_BODY);
+    if (bounds) {
+      next.x = THREE.MathUtils.clamp(next.x, bounds.x0, bounds.x1);
+      next.z = THREE.MathUtils.clamp(next.z, Math.min(bounds.zN, bounds.zS), Math.max(bounds.zN, bounds.zS));
+    }
+    pos.x = next.x;
+    pos.z = next.z;
+    const movedM = Math.hypot(pos.x - from.x, pos.z - from.z) * METRES_PER_UNIT;
+    walked += movedM;
+    v.travelled(movedM, dt);
+    shove();
+    if (touching) v.slow(Math.max(0, 1 - 4 * dt));
+    if (lookPointer == null) {
+      const back = Math.atan2(Math.sin(ride.heading - yaw), Math.cos(ride.heading - yaw));
+      yaw += back * Math.min(1, dt * 3);
+      pitch += (SADDLE_PITCH + Math.atan(saddle.slope) - pitch) * Math.min(1, dt * 3);
+    }
+    faceYaw = ride.heading;
+  }
+
   // ------------------------------------------------------------ ride
   // An e-scooter (street-missions.js hands over its mesh): W / S throttle and
   // brake, A / D steer, Shift boost. The camera chases from behind and turns
   // with the scooter. A wall stops it with a small bounce.
   let ride = null; // { mesh, speed, heading }
-  function mount(mesh) {
+  function mount(mesh, vehicle = null, heading = null) {
     if (!active || ride) return false;
+    if (vehicle) return mountVehicle(vehicle, heading ?? yaw);
     ride = { mesh, speed: 0, heading: -mesh.rotation.y };
     pos.x = mesh.position.x;
     pos.z = mesh.position.z;
@@ -940,10 +1031,27 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     setView('third');
     return true;
   }
+  function mountVehicle(vehicle, heading) {
+    ride = { mesh: null, speed: 0, heading, vehicle };
+    yaw = faceYaw = heading;
+    pitch = SADDLE_PITCH;
+    vel.x = vel.z = 0;
+    saddle.slope = saddle.grade = 0;
+    held.clear();
+    setView('first');
+    return true;
+  }
   function dismount() {
     if (!ride) return null;
-    const mesh = ride.mesh;
+    const { mesh, vehicle } = ride;
     ride = null;
+    if (vehicle) {
+      camera.fov = FOV;
+      camera.updateProjectionMatrix();
+      pitch = 0;
+      setView('third');
+      vehicle.onEnd();
+    }
     // step off to the right, or anywhere free
     const fx = Math.sin(yaw), fz = -Math.cos(yaw);
     const side = collider.freeNear(pos.x - fz * 0.9 * M, pos.z + fx * 0.9 * M, BODY) || collider.freeNear(pos.x, pos.z, BODY);
@@ -996,7 +1104,10 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     if (n > 1) { ix /= n; iz /= n; }
     pumpSurface();
     if (ride) {
-      rideStep(dt, ix, iz);
+      if (ride.vehicle) {
+        vehicleStep(dt, ix, iz);
+        findPlace(dt);
+      } else rideStep(dt, ix, iz);
       surfClock -= dt;
       if (surfClock <= 0) {
         surfClock = 1;
@@ -1045,7 +1156,13 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
       surfClock = 2;
       readSurface(pos.x, pos.z, false);
     }
-    // a place within reach offers its card (checked three times a second)
+    findPlace(dt);
+    place(dt);
+    return true;
+  }
+
+  // a place within reach offers its card (checked three times a second)
+  function findPlace(dt) {
     nearClock -= dt;
     if (nearClock <= 0) {
       nearClock = 0.33;
@@ -1061,8 +1178,6 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
         if (near) placeBtn.textContent = placeBody ? `ⓘ ${near.name}` : `${near.name} ›`;
       }
     }
-    place(dt);
-    return true;
   }
 
   return {
@@ -1105,11 +1220,19 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     // cheap, every frame (street-missions.js): where the walker is and faces
     // (forward is sin(yaw), -cos(yaw))
     get position() {
-      return { x: pos.x, z: pos.z, yaw };
+      return { x: pos.x, y: feetY, z: pos.z, yaw };
     },
     // can a body stand at (x, z), world units
     free(x, z) {
       return !collider.blocked(x, z, BODY);
+    },
+    clear(x, z, r) {
+      return !collider.blocked(x, z, r);
+    },
+    face(heading) {
+      yaw = faceYaw = heading;
+      if (ride) ride.heading = heading;
+      saddle.slope = saddle.grade = 0;
     },
     // counts the changes to what blocks (a model mask, the furniture)
     get obstacles() {
@@ -1130,7 +1253,7 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     mount,
     dismount,
     get riding() {
-      return ride ? { speedKmh: +((ride.speed / M) * 3.6).toFixed(1), heading: +ride.heading.toFixed(3) } : null;
+      return ride ? { speedKmh: +((ride.vehicle ? ride.vehicle.speedM : ride.speed / M) * 3.6).toFixed(1), heading: +ride.heading.toFixed(3) } : null;
     },
     // tests: put the walker at a point (world units); false when it is blocked
     teleport(x, z) {

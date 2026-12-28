@@ -24,6 +24,7 @@ import { createWater } from './water.js';
 import { setRingBounds } from './bounds.js';
 import { CITY } from './city.js';
 import { loadStreetTrees, plantStreetTrees, HEDGE } from './street-trees.js';
+import { LEAF_NEAR, LEAF_VERT_PARS, LEAF_VERT, LEAF_FRAG_PARS, LEAF_FRAG } from './leaf-cutout.js';
 
 // ------------------------------------------------------------ tuning
 const LAND_PX = 0.5; // land-cover mask: pixels per world unit (8 m per pixel)
@@ -1280,7 +1281,7 @@ export function buildNature(opts) {
     const tintAttr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
     tintAttr.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aTint', tintAttr);
-    const mat = treeMaterial(uniforms, s);
+    const mat = treeMaterial(uniforms, s, !opts.mobile && s !== 14);
     const mesh = new THREE.InstancedMesh(geo, mat, cap);
     // the shadow pass shrinks and sways the crowns the same way: bare
     // winter crowns cast no summer shadows
@@ -1746,6 +1747,11 @@ const TREE_DEFORM = /* glsl */ `
   vec2 wp = vec2(0.0);
   mat3 tIM = mat3(1.0);
 #endif
+#ifdef LEAF_CUTOUT
+  ${LEAF_NEAR}
+#else
+  float leafNear = 0.0;
+#endif
 float tHI = tHash(wp * 0.37 + 0.11);
 float tHC = fract(tHI * 7.31 + aCenter.w * 3.17);
 float tCrown = step(0.0, aCenter.w);
@@ -1754,7 +1760,7 @@ float tStiff = step(1.5, aTint.w); // a clipped hedge does not sway
 float tPal = tCrown * step(tHC, uKind.x) * (1.0 - tEver);
 float tBare = tCrown * step(tHC, uKind.y) * (1.0 - tEver);
 // winter: bare crowns shrink to a twig mass; autumn thins them a little
-transformed = mix(transformed, aCenter.xyz, tBare * (seasonW.w * 0.5 + seasonW.z * 0.08 * uTurn.x));
+transformed = mix(transformed, aCenter.xyz, tBare * (seasonW.w * 0.5 * (1.0 - leafNear) + seasonW.z * 0.08 * uTurn.x));
 // wind: the crown leans downwind and sways about it, more toward the top;
 // gusts roll across the city with the wind. The wind direction is taken
 // into the tree's own frame (its rotation; its scale is its height).
@@ -1793,23 +1799,25 @@ const TREE_SEASON_COLOR = /* glsl */ `
 }
 `;
 
-function treeMaterial(uniforms, s) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
+function treeMaterial(uniforms, s, cutout) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: cutout ? THREE.DoubleSide : THREE.FrontSide });
   mat.name = 'trees';
   mat.defines = { BRG_NO_DUST: '' }; // crowns take snow only above the snow line
+  if (cutout) mat.defines.LEAF_CUTOUT = '';
   const su = seasonUniforms(s);
+  const leaf = cutout ? { vertPars: LEAF_VERT_PARS, vert: LEAF_VERT, fragPars: LEAF_FRAG_PARS, frag: LEAF_FRAG } : { vertPars: '', vert: '', fragPars: '', frag: '' };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, su);
     sh.uniforms.seasonW = WEATHER_UNIFORMS.seasonW;
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\n${TREE_VERT_PARS}\nuniform vec3 uPal[5];\nuniform vec3 uBase;\nuniform vec3 uBloom;\nattribute float aCrown;\nvarying float vCrown;\nvarying float vBack;\nvarying vec3 vTint;`,
+        `#include <common>\n${TREE_VERT_PARS}\nuniform vec3 uPal[5];\nuniform vec3 uBase;\nuniform vec3 uBloom;\nattribute float aCrown;\nvarying float vCrown;\nvarying float vBack;\nvarying vec3 vTint;${leaf.vertPars}`,
       )
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCrown = aCrown;\n${TREE_DEFORM}\n${TREE_SEASON_COLOR}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCrown = aCrown;\n${TREE_DEFORM}\n${TREE_SEASON_COLOR}${leaf.vert}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSunView;\nuniform vec3 uSunColor;\nvarying float vCrown;\nvarying float vBack;\nvarying vec3 vTint;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), vTint, vCrown);')
+      .replace('#include <common>', `#include <common>\nuniform vec3 uSunView;\nuniform vec3 uSunColor;\nvarying float vCrown;\nvarying float vBack;\nvarying vec3 vTint;${leaf.fragPars}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), vTint, vCrown);${leaf.frag}`)
       // leaves glow a little when the sun is behind them
       .replace(
         '#include <emissivemap_fragment>',

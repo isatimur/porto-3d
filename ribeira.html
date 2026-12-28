@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#a9bccb" />
+    <meta name="description" content="Ride a bike along Cais da Ribeira in Porto, right in your browser." />
+    <title>Ribeira by bike · Porto 3D</title>
+    <link rel="icon" href="./favicon.ico" />
+    <link rel="preload" href="./street/ribeira.json" as="fetch" crossorigin />
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="Cais da Ribeira, Porto"></canvas>
+    <div id="loading" role="status">
+      <h1>Ribeira</h1>
+      <div id="bar"></div>
+      <p id="failed" data-text="failed" hidden></p>
+    </div>
+    <nav id="menu" class="hud">
+      <a href="./" data-text="city3d"></a>
+      <button id="places-button" type="button" aria-expanded="false" aria-controls="places" data-text="places"></button>
+      <div id="places" hidden></div>
+      <button id="bell" type="button" data-text="bell"></button>
+    </nav>
+    <div id="where" class="hud">
+      <canvas id="map" width="216" height="216" aria-hidden="true"></canvas>
+      <div>
+        <div id="street"></div>
+        <div id="city" data-text="city"></div>
+      </div>
+    </div>
+    <div id="pace" class="hud"><span id="speed">0</span>km/h</div>
+    <div id="keys" class="hud">
+      <span><kbd>W</kbd><span data-text="go"></span></span>
+      <span><kbd>A</kbd><kbd>D</kbd><span data-text="steer"></span></span>
+      <span><kbd>S</kbd><span data-text="stop"></span></span>
+      <span><kbd>F</kbd><span data-text="bell"></span></span>
+    </div>
+    <div id="credit" class="hud">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · LiDAR © DGT (CC BY 4.0) · Poly Haven</div>
+    <div id="touch" class="hud">
+      <button type="button" data-hold="left" aria-label="←">←</button>
+      <button type="button" data-hold="right" aria-label="→">→</button>
+      <button type="button" data-hold="brake" data-text="stop"></button>
+      <button type="button" data-hold="go" data-text="go"></button>
+    </div>
+    <script type="module" src="./src/street/main.js"></script>
+  </body>
+</html>

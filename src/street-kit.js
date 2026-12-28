@@ -160,7 +160,10 @@ const PIECES = {
       part(cab, 0x262d33),
     ];
     for (const sx of [-1, 1]) {
-      for (const z of [1.33, -1.33]) parts.push(part(new THREE.CircleGeometry(0.3, 6).rotateY((sx * Math.PI) / 2).translate(sx * 0.885, 0.3, z), 0x161616));
+      for (const z of [1.33, -1.33]) {
+        parts.push(part(new THREE.CircleGeometry(0.33, 14).rotateY((sx * Math.PI) / 2).translate(sx * 0.885, 0.32, z), 0x161616));
+        parts.push(part(new THREE.CircleGeometry(0.2, 10).rotateY((sx * Math.PI) / 2).translate(sx * 0.895, 0.32, z), 0x9a9fa3));
+      }
       parts.push(part(new THREE.PlaneGeometry(0.32, 0.11).translate(sx * 0.58, 0.64, 2.075), 0xe9eef0));
       parts.push(part(new THREE.PlaneGeometry(0.3, 0.12).rotateY(Math.PI).translate(sx * 0.6, 0.66, -2.065), 0xa3150f));
     }

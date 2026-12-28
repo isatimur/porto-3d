@@ -1025,6 +1025,44 @@
         "2026-11-28: with a temporary failing test: FAIL unit tests, verify: FAILED — 17 passed, 1 failed; the temporary test was removed"
       ],
       "notes": "Roadmap item 2a (braga-3d docs/plan-next-program-2026-11-27.md); same step as braga-039."
+    },
+    {
+      "id": "porto-046",
+      "priority": 46,
+      "area": "walk",
+      "title": "Bike ride in first person",
+      "user_visible_behavior": "/bike (or #bike, or the Bike button) puts the visitor on a bike in front of the upper deck of the Ponte Luís I. Both decks can be ridden to Gaia. The bike shows speed and grade, the HUD shows a compass map and the street name, and M lists ten start points. E gets off and on.",
+      "status": "passing",
+      "verification": [
+        "npm run verify",
+        "PLAYWRIGHT_CORE=... npm run check:bike -- --base http://localhost:5472/ (served build)"
+      ],
+      "evidence": [
+        "2026-12-22: check-bike all passed, three runs in a row; both decks reach Gaia at 38-40 km/h",
+        "2026-12-22: npm test 158/158; verify 17 passed, 1 failed: smoke console opened another project's server on port 5197; alone on SMOKE_PORT=5647 it is OK",
+        "2026-12-22: walk budget exit 0 (desktop 209 of 250 calls, phone 98 of 117); check-hud 142 passed",
+        "2026-12-22, after the LiDAR ground: npm test 159/159; check-geo OK; check-bike all passed; check-hud 142 passed; walk budget OK (desktop 211 of 250 calls, phone 99 of 117); check-walk only the 8 failures of main",
+        "2026-12-22, after the LiDAR ground: ground error against LiDAR, mean 6.2 and 6.5 m before, 1.5 m now (bridge pieces in the LiDAR are counted in both)",
+        "2026-12-22: bike frame time p50 and p95 16.7 ms on an M1 Max, desktop and emulated phone; no real phone tested"
+      ],
+      "notes": "check-walk has 8 failures on main 43bbff3 and the same 8 here: it expects the place button to end the walk, but the button now opens a card. Ground under the Sé, the bridge and the Gaia quay is DGT LiDAR (data/terrain-notes.md); elsewhere grades come from the coarse DEM and are estimates, for example 20 % at Aliados. Do not move the ponte-cima start further onto the deck: the land is far below there, and the bike starts under the bridge. Bike draw calls reach 291 at Cais de Gaia; the walk budget has no bike profile."
+    },
+    {
+      "id": "porto-047",
+      "priority": 47,
+      "area": "walk",
+      "title": "Ribeira street page, close-up bike ride",
+      "user_visible_behavior": "/ribeira opens a detailed Cais da Ribeira in WebGPU (WebGL on older browsers). The visitor rides a bike from the square to the bridge: W, A, S, D or touch buttons, F for the bell, M for four places. The river, the wall and the furniture stop the bike.",
+      "status": "passing",
+      "verification": [
+        "npm run verify",
+        "PLAYWRIGHT_CORE=... npm run check:street -- --page ribeira --base http://localhost:5481/ (served build)"
+      ],
+      "evidence": [
+        "2026-12-24: check-street all passed: 60 fps while riding (p50 16.7 ms, p95 17-18 ms at 1440x810 on an M1 Max), 18.1 MB download, ready in 2.5-3.4 s from a local server",
+        "2026-12-24: SMOKE_PORT=5647 VERIFY_PERF=0 npm run verify: 17 passed, 0 failed; the soft perf step was left out because it hangs on this machine, with the untouched code too"
+      ],
+      "notes": "Not linked from the main app. The phone was emulated on a Mac; no real phone tested. About 8.7 M triangles per frame with shadows and about 760 MB of GPU memory on desktop: weak computers are untested. House fronts follow photos from 2012; heights come from OSM, not LiDAR. The walkers are the cartoon characters of walk mode."
     }
   ]
 }

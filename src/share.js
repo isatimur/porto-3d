@@ -184,7 +184,7 @@ function creditLine(terrainSource = '') {
       : /open-?elevation/i.test(s)
         ? 'Open-Elevation'
         : '';
-  return `© OpenStreetMap contributors (ODbL)${terrain ? ` · ${terrain}` : ''}`;
+  return ['© OpenStreetMap contributors (ODbL)', terrain, CITY.terrain_credit].filter(Boolean).join(' · ');
 }
 
 function today() {

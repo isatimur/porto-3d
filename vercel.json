@@ -22,10 +22,13 @@
       "destination": "https://porto-3d.com/$1",
       "permanent": true
     },
-    { "source": "/play/", "destination": "/play", "permanent": false }
+    { "source": "/play/", "destination": "/play", "permanent": false },
+    { "source": "/bike/", "destination": "/bike", "permanent": false },
+    { "source": "/ribeira/", "destination": "/ribeira", "permanent": false }
   ],
   "rewrites": [
-    { "source": "/play", "destination": "/" }
+    { "source": "/play", "destination": "/" },
+    { "source": "/bike", "destination": "/" }
   ],
   "headers": [
     {
@@ -47,6 +50,10 @@
     {
       "source": "/data/tiles-ms/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
+    },
+    {
+      "source": "/street/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=604800" }]
     },
     {
       "source": "/og/(.*)",

@@ -60,6 +60,16 @@ function inPoly(x, z, poly) {
   return inside;
 }
 
+export function pullOffDeck(pts, cx, cz, deck) {
+  for (const p of pts) {
+    const { x, z } = p;
+    for (let t = 0.05; t < 1 && inPoly(p.x, p.z, deck); t += 0.05) {
+      p.x = x + (cx - x) * t;
+      p.z = z + (cz - z) * t;
+    }
+  }
+}
+
 // Oriented rectangle test; r = {cx, cz, ux, uz, hu, hv}.
 function inRect(x, z, r) {
   const dx = x - r.cx;
@@ -952,6 +962,7 @@ export function buildBuildings(data, project, heightAt, masks = { outlines: [], 
       stats.skippedPlan++;
       continue;
     }
+    for (const deck of masks.bridges ?? []) pullOffDeck(pts, cx, cz, deck);
     if (area2 < 0) pts.reverse(); // positive area: (dz, -dx) is the outward normal
     const areaM2 = Math.abs(area2) / 2 / (S * S);
     const h = storeysOf(b, cx, cz, areaM2, bi);
