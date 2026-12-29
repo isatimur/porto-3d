@@ -1,6 +1,6 @@
 {
   "project": "porto-3d",
-  "last_updated": "2026-11-26",
+  "last_updated": "2026-12-29",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -1043,7 +1043,8 @@
         "2026-12-22: walk budget exit 0 (desktop 209 of 250 calls, phone 98 of 117); check-hud 142 passed",
         "2026-12-22, after the LiDAR ground: npm test 159/159; check-geo OK; check-bike all passed; check-hud 142 passed; walk budget OK (desktop 211 of 250 calls, phone 99 of 117); check-walk only the 8 failures of main",
         "2026-12-22, after the LiDAR ground: ground error against LiDAR, mean 6.2 and 6.5 m before, 1.5 m now (bridge pieces in the LiDAR are counted in both)",
-        "2026-12-22: bike frame time p50 and p95 16.7 ms on an M1 Max, desktop and emulated phone; no real phone tested"
+        "2026-12-22: bike frame time p50 and p95 16.7 ms on an M1 Max, desktop and emulated phone; no real phone tested",
+        "2026-12-29, after the branch review: SMOKE_PORT=5647 VERIFY_PERF=0 npm run verify: 17 passed, 0 failed, 0 skipped; npm test 171/171; check-bike all passed, now with a far jump to the bridge and a check that the sea is water; smoke console opens /bike in lite mode"
       ],
       "notes": "check-walk has 8 failures on main 43bbff3 and the same 8 here: it expects the place button to end the walk, but the button now opens a card. Ground under the Sé, the bridge and the Gaia quay is DGT LiDAR (data/terrain-notes.md); elsewhere grades come from the coarse DEM and are estimates, for example 20 % at Aliados. Do not move the ponte-cima start further onto the deck: the land is far below there, and the bike starts under the bridge. Bike draw calls reach 291 at Cais de Gaia; the walk budget has no bike profile."
     },
@@ -1061,7 +1062,8 @@
       "evidence": [
         "2026-12-24: check-street all passed: 60 fps while riding (p50 16.7 ms, p95 17-18 ms at 1440x810 on an M1 Max), 18.1 MB download, ready in 2.5-3.4 s from a local server",
         "2026-12-24: SMOKE_PORT=5647 VERIFY_PERF=0 npm run verify: 17 passed, 0 failed; the soft perf step was left out because it hangs on this machine, with the untouched code too",
-        "2026-12-29, after the LiDAR ground and house heights: four steered rides of four from the square up the ramp to the bridge, no stop, p50 16.7 ms, p95 17.3-17.4 ms; check-street all passed; unit tests cover the ramp, the retaining wall, the lane and the measured heights"
+        "2026-12-29, after the LiDAR ground and house heights: four steered rides of four from the square up the ramp to the bridge, no stop, p50 16.7 ms, p95 17.3-17.4 ms; check-street all passed; unit tests cover the ramp, the retaining wall, the lane and the measured heights",
+        "2026-12-29, after the branch review: SMOKE_PORT=5647 VERIFY_PERF=0 npm run verify: 17 passed, 0 failed, 0 skipped; check-street all passed (p50 16.7 ms, p95 16.9 ms, 18.2 MB, ready in 2.8 s), now with an error and picture check for the WebGL version; smoke console opens /ribeira"
       ],
       "notes": "Not linked from the main app. The phone was emulated on a Mac; no real phone tested. About 8.7 M triangles per frame with shadows and about 760 MB of GPU memory on desktop: weak computers are untested. House fronts follow photos from 2012. House heights are DGT LiDAR for 176 of the 179 houses beside the street (data/terrain-notes.md); roof shapes are not measured. The walkers are the cartoon characters of walk mode."
     }

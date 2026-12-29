@@ -129,7 +129,6 @@ export function createBike({ walk, scene, net, hud, starts = [], project, reduce
     ride,
     rideFrom,
     laneFor,
-    offerBike,
     get active() {
       return riding;
     },

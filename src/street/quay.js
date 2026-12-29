@@ -145,7 +145,7 @@ function wallRun(batch, a, b, random, order) {
   batch.quad('setts', [f.at(0, TERRACE, -0.4), f.at(length, TERRACE, -0.4), f.at(length, TERRACE, -9), f.at(0, TERRACE, -9)], [0, 1, 0], [[0, 0], [length, 0], [length, 9], [0, 9]], [1, 1, 1]);
 }
 
-export function buildWall(batch, random) {
+function buildWall(batch, random) {
   wallRun(batch, WALL_LINE[0], WALL_LINE[1], random, ['S', 'P', 'S']);
   const { f, length } = frameOf(WALL_LINE[1], WALL_LINE[2]);
   batch.box('ashlar', f, 0, length, 0, TERRACE + PARAPET, -0.45, 0, STONE, 'bd');
@@ -157,7 +157,7 @@ export function buildWall(batch, random) {
   batch.box('ashlar', west.f, 0, west.length, 0, TERRACE + PARAPET, -0.45, 0, STONE, 'bd');
 }
 
-export function buildQuay(batch, random) {
+function buildQuay(batch, random) {
   const ring = outline(GROUND);
   const shape = ring.map(([x, z]) => new THREE.Vector2(x, z));
   for (const tri of THREE.ShapeUtils.triangulateShape(shape, [])) {
@@ -286,7 +286,7 @@ const UPPER = {
   rail: [[177.5, -21.6], [188, -24.6], [201, -27.4]],
 };
 
-export function furnishUpper(batch, { leaves, solids, heightAt }, random) {
+function furnishUpper(batch, { leaves, solids, heightAt }, random) {
   const frameAt = (x, z, angle = 0) => new Frame(x, heightAt(x, z), z, Math.cos(angle), Math.sin(angle));
   for (const [x, z] of UPPER.lamps) {
     lampPost(batch, frameAt(x, z, Math.PI / 2));
@@ -314,7 +314,7 @@ export function furnishUpper(batch, { leaves, solids, heightAt }, random) {
   }
 }
 
-export function furnish(batch, random) {
+function furnish(batch, random) {
   const props = { table: [], chair: [], plant: [], barrel: [], board: [], lifebuoy: [], lantern: [] };
   const leaves = [];
   const solids = [];
@@ -402,6 +402,16 @@ export function furnish(batch, random) {
     props.table.push({ x: f.x + 0.8, y: 0, z: f.z, yaw: random() * 3 }, { x: f.x - 0.9, y: 0, z: f.z + 0.5, yaw: random() * 3 });
   }
   return { props, leaves, solids };
+}
+
+export const QUAY_SEED = 41;
+
+export function dressQuay(batch, heightAt, random) {
+  buildWall(batch, random);
+  buildQuay(batch, random);
+  const dressed = furnish(batch, random);
+  furnishUpper(batch, { ...dressed, heightAt }, random);
+  return dressed;
 }
 
 export function buildBoats(batch, random) {

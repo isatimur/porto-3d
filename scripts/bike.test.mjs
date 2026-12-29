@@ -2,7 +2,52 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBikeState, stepBike, TOP_SPEED } from '../src/bike-physics.js';
 import { createStreetIndex } from '../src/street-index.js';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { pullOffDeck } from '../src/buildings.js';
+import { createProjection } from '../src/geo.js';
+import { unpackFine } from '../src/terrain-fine.js';
+import { terracePads } from '../src/terraces.js';
+import { createCollider, createOpenWater } from '../src/walk-collide.js';
+
+const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
+const json = (path) => JSON.parse(file(path));
+
+test('one deep point on a shore does not turn the water into land', () => {
+  const shore = [[0, 0], [50, 0], [100, 0], [100, 100], [50, 100], [0, 100]];
+  const heightAt = (x, z) => (x === 0 && z === 0 ? -9 : x > 80 ? 5 : 0);
+  const openWater = createOpenWater([shore], heightAt, 0.5);
+  assert.equal(openWater(40, 50), true);
+  assert.equal(openWater(90, 50), false);
+  assert.equal(openWater(150, 50), false);
+});
+
+test('the sea and the Douro are water, the Ribeira quay is not', () => {
+  const roads = json('data/roads.json');
+  const landmarks = json('data/landmarks.json');
+  const heights = { ...json('data/terrain.json'), fine: unpackFine(gunzipSync(file('data/terrain-fine.bin.gz'))) };
+  const { project, heightAt, terrain, S } = createProjection(roads.origin, roads.bbox, landmarks.landmarks ?? landmarks, heights);
+  const quays = json('cities/porto.json').quay_terraces;
+  for (const pad of terracePads(quays, { project, terrain, S })) terrain.addPad(pad);
+  const rings = json('data/nature.json').areas.filter((a) => a.k === 'water' && a.r?.length).map((a) => a.r[0].map(([lat, lon]) => project(lat, lon)));
+  const openWater = createOpenWater(rings, heightAt, 0.5);
+  const water = { sea: [41.15, -8.69], foz: [41.147, -8.68], leca: [41.175, -8.7], ribeira: [41.1397, -8.6125], arrabida: [41.1465, -8.6405] };
+  for (const [name, [lat, lon]] of Object.entries(water)) {
+    const at = project(lat, lon);
+    assert.equal(openWater(at.x, at.z), true, name);
+  }
+  const outline = quays[0].outline.map(([lat, lon]) => project(lat, lon));
+  const quay = createCollider([outline]);
+  const river = createCollider(rings);
+  const [xs, zs] = [outline.map((p) => p.x), outline.map((p) => p.z)];
+  let shared = 0;
+  for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.5) for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.5) {
+    if (!quay.inside(x, z) || !river.inside(x, z)) continue;
+    shared += 1;
+    assert.equal(openWater(x, z), false, `the quay is water at ${x.toFixed(1)},${z.toFixed(1)}`);
+  }
+  assert.ok(shared > 50, `${shared} points on the quay lie inside the mapped river`);
+});
 
 const IDLE = { throttle: 0, turn: 0, sprint: false, brake: false, grade: 0 };
 const ride = (input, seconds, from = createBikeState()) => {

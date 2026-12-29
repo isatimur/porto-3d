@@ -9,6 +9,7 @@ const option = (name, fallback) => {
 const BASE = option('base', 'http://localhost:5481/').replace(/\/?$/, '/');
 const PAGE = option('page', 'ribeira.html');
 const SHOTS = option('shots', null);
+const DRAWN_PICTURE_BYTES = 40000;
 const core = process.env.PLAYWRIGHT_CORE;
 if (!core || !existsSync(core)) {
   console.log('SKIP  check-street: set PLAYWRIGHT_CORE');
@@ -107,12 +108,18 @@ async function withoutWebGpu() {
   const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-features=WebGPU', '--disable-webgpu'] });
   const context = { viewport: { width: 960, height: 540 } };
   const page = await (await browser.newContext(context)).newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
   await page.goto(`${BASE}${PAGE}`);
   await page.waitForFunction(() => document.body.matches('.ready, .failed'), null, { timeout: 60000 });
   const s = await page.evaluate(() => ({ ready: document.body.classList.contains('ready'), webgpu: window.__street?.webgpu }));
   check(s.ready && s.webgpu === false, 'an older browser gets the WebGL version');
   await page.waitForTimeout(2500);
+  const picture = await page.locator('#view').screenshot({ type: 'jpeg', quality: 85 });
+  check(picture.length > DRAWN_PICTURE_BYTES, `the WebGL version draws the street (${(picture.length / 1024).toFixed(0)} KB picture)`);
+  check(errors.length === 0, `WebGL version: no errors ${errors.slice(0, 2).join(' | ')}`);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, 'street-webgl.jpg'), type: 'jpeg', quality: 85 });
   await browser.close();
 }

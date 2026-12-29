@@ -249,6 +249,7 @@ export const messages = {
   'Лети по подсказке к осколку, собирай искры по пути. Панно из шести плиток — цель.': ['Voa pela pista até ao fragmento e apanha as faíscas pelo caminho. O painel de seis azulejos é a meta.', 'Fly by the clue to the shard and catch sparks along the way. The six-tile panel is the goal.'],
   // the phone map screen (src/phone-v2.js)
   'Навигация': ['Navegação', 'Navigation'], 'Источники данных и лицензии': ['Fontes e licenças dos dados', 'Data sources and licences'],
+  '© участники OpenStreetMap': ['© colaboradores do OpenStreetMap', '© OpenStreetMap contributors'],
   'Сегодня': ['Hoje', 'Today'], 'Учить': ['Aprender', 'Learn'], 'Офлайн': ['Offline', 'Offline'], 'Сохранено': ['Guardado', 'Saved'],
   // "Walk here" on the place card and the first-run guide (src/first-run.js).
   // pt-PT: tu form, a + infinitive, ecrã (not tela), rato (not mouse).

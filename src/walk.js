@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { t } from './i18n.js';
 import { METRES_PER_UNIT } from './geo.js';
-import { createCollider } from './walk-collide.js';
+import { createCollider, createOpenWater } from './walk-collide.js';
 import { createFigure } from './walk-figure.js';
 import { prepareNight } from './walk-night.js';
 import { yawToward } from './walk-aim.js';
@@ -96,24 +96,15 @@ const KEYS = {
 export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = () => [], street = () => null, water = () => null, solidModels = [], reducedMotion = false, night = () => 0, bounds = null, onEnter, onExit, onPlace, hud = null, placeInfo = null }) {
   // Open water blocks the walker, but not where a street, a sidewalk or a
   // paved square is drawn over it (a bridge, a quay).
-  let wet = null;
+  let openWater = null;
   let wetRings = null;
-  let basins = [];
   const wetAt = (x, z) => {
     const rings = water();
     if (rings !== wetRings) {
       wetRings = rings;
-      wet = rings?.length ? createCollider(rings) : null;
-      basins = (rings ?? []).map((ring) => ({
-        shape: createCollider([ring]),
-        level: ring.reduce((low, p) => Math.min(low, heightAt(p.x, p.z)), Infinity),
-      }));
+      openWater = rings?.length ? createOpenWater(rings, heightAt, BANK_ABOVE_WATER) : null;
     }
-    return (!!wet && wet.inside(x, z) && !pavedAt(x, z) && !aboveBasin(x, z)) || inModel(x, z);
-  };
-  const aboveBasin = (x, z) => {
-    const land = heightAt(x, z);
-    return basins.every(({ shape, level }) => land > level + BANK_ABOVE_WATER || !shape.inside(x, z));
+    return (!!openWater && openWater(x, z) && !pavedAt(x, z)) || inModel(x, z);
   };
   // The solid models as a mask of 0.5 m cells, from their triangles above
   // head height (walls, roofs, the ceiling of an arcade). Built when the
@@ -1032,7 +1023,7 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     return true;
   }
   function mountVehicle(vehicle, heading) {
-    ride = { mesh: null, speed: 0, heading, vehicle };
+    ride = { mesh: null, speed: 0, heading, vehicle, viewBefore: view };
     yaw = faceYaw = heading;
     pitch = SADDLE_PITCH;
     vel.x = vel.z = 0;
@@ -1043,13 +1034,13 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
   }
   function dismount() {
     if (!ride) return null;
-    const { mesh, vehicle } = ride;
+    const { mesh, vehicle, viewBefore } = ride;
     ride = null;
     if (vehicle) {
       camera.fov = FOV;
       camera.updateProjectionMatrix();
       pitch = 0;
-      setView('third');
+      setView(viewBefore);
       vehicle.onEnd();
     }
     // step off to the right, or anywhere free
@@ -1161,7 +1152,6 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     return true;
   }
 
-  // a place within reach offers its card (checked three times a second)
   function findPlace(dt) {
     nearClock -= dt;
     if (nearClock <= 0) {
@@ -1257,11 +1247,14 @@ export function createWalk({ camera, scene, rig, heightAt, dom, polys, places = 
     },
     // tests: put the walker at a point (world units); false when it is blocked
     teleport(x, z) {
-      if (collider.blocked(x, z, BODY)) return false;
+      readSurface(x, z);
+      if (collider.blocked(x, z, BODY)) {
+        readSurface(pos.x, pos.z);
+        return false;
+      }
       pos.x = x;
       pos.z = z;
       nearClock = 0;
-      readSurface(x, z);
       feetY = null;
       return true;
     },

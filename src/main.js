@@ -1194,7 +1194,7 @@ async function start() {
     // #cinema, #story and #quest open the guided modes
     if (q.has('cinema')) return void (cinema.active || startMode('cinema'));
     if (q.has('story')) return void (story.active || startMode('story'));
-    if (q.has('bike')) return void (bike?.active || (walk?.active ? ensureBike().then((b) => b.ride()) : startMode('bike')));
+    if (q.has('bike')) return void (bike?.active || (walk?.active ? getOnBike() : startMode('bike')));
     if (q.has('walk')) return void (walk?.active || startMode('walk'));
     if (q.has('game')) return void (game?.active || startMode('game'));
     walk?.stop(); // the link no longer says #walk (Back)
@@ -1648,7 +1648,7 @@ async function start() {
   const walkProfile = {
     saved: null,
     apply() {
-      if (WALK_LOD_OFF || this.saved) return;
+      if (WALK_LOD_OFF || LITE_SCENE || this.saved) return;
       this.saved = { far: camera.far, sky: atmosphere.sky.scale.x };
       const p = walkCamFollow();
       Object.assign(WALK_LOD, { on: true, x: p.x, z: p.z });
@@ -1736,9 +1736,9 @@ async function start() {
             mapLines(false);
             attachCrowdModels();
             // at a walk's pace a shadow map every other frame is not seen
-            atmosphere.setShadowEvery(2);
+            atmosphere.setShadowEvery?.(2);
             walkProfile.apply();
-            ensureBike().then((b) => walk.active && !b.active && b.offerBike()).catch(() => {});
+            hud?.action.set({ id: 'bike-ride', label: t('На велосипед'), kbd: 'E', onPress: getOnBike });
           },
           onExit: () => {
             walkProfile.revert();
@@ -1746,7 +1746,7 @@ async function start() {
             if (hud) ui.setToastSink(null);
             hud?.setMode('map');
             mapLines(true);
-            atmosphere.setShadowEvery(1);
+            atmosphere.setShadowEvery?.(1);
             modeCtx.onExit();
           },
         });
@@ -1783,6 +1783,9 @@ async function start() {
         throw error;
       });
     return bikeLoad;
+  }
+  function getOnBike() {
+    return ensureBike().then((b) => b.ride()).catch(() => ui.toast(t('Не удалось загрузить велосипед'), 4000));
   }
   function startRide(walker, rider, arg) {
     const overview = camera.position.distanceTo(rig.controls.target) > 250;

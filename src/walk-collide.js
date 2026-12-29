@@ -137,3 +137,18 @@ export function createCollider(polys, cell = 8, also = null) {
 
   return { inside, blocked, move, freeNear, count: list.length };
 }
+
+const LOW_SHORE_SHARE = 0.2;
+
+export function createOpenWater(rings, heightAt, bankHeight) {
+  const all = createCollider(rings);
+  const basins = rings.map((ring) => {
+    const shore = ring.map((p) => heightAt(X(p), Z(p))).sort((a, b) => a - b);
+    return { shape: createCollider([ring]), bank: shore[Math.floor((shore.length - 1) * LOW_SHORE_SHARE)] + bankHeight };
+  });
+  return (x, z) => {
+    if (!all.inside(x, z)) return false;
+    const land = heightAt(x, z);
+    return basins.some(({ shape, bank }) => land <= bank && shape.inside(x, z));
+  };
+}

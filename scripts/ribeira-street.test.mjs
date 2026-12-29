@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Batch, randomFrom } from '../src/street/batch.js';
 import { inside } from '../src/street/houses.js';
-import { EDGE_LINE, RIDE_AREA, edgePoint, furnish, furnishUpper, WALL_LENGTH, wallPoint } from '../src/street/quay.js';
+import { dressQuay, EDGE_LINE, edgePoint, QUAY_SEED, RIDE_AREA, WALL_LENGTH, wallPoint } from '../src/street/quay.js';
 import { createSlope, UPPER_AREA } from '../src/street/slope.js';
 
-const { solids } = furnish(new Batch(), randomFrom(7));
+const street = JSON.parse(readFileSync(new URL('../public/street/ribeira.json', import.meta.url)));
+const slope = createSlope(street.slope);
+const { solids } = dressQuay(new Batch(), slope.heightAt, randomFrom(QUAY_SEED));
 const hits = (x, z, r) => solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r);
 
 test('the ride area stays on the land side of the quay edge', () => {
@@ -42,9 +44,6 @@ test('a bench is solid from end to end', () => {
   }
 });
 
-const street = JSON.parse(readFileSync(new URL('../public/street/ribeira.json', import.meta.url)));
-const slope = createSlope(street.slope);
-
 test('the ramp climbs from the quay to the bridge without a step', () => {
   const route = [[62, -13], [72, -17], [85, -20], [100, -22.5], [120, -27.5], [141, -29], [165, -24]];
   let before = slope.rideHeight(...route[0]);
@@ -76,7 +75,6 @@ test('the ground does not drop away under a wheel at the edge of the upper stree
 
 test('nothing stands in the way from the quay to the ramp', () => {
   const lane = [[40, -3], [85, -20.5], [100, -21.2], [120, -25.2], [141, -28.5]];
-  furnishUpper(new Batch(), { leaves: [], solids, heightAt: slope.heightAt }, randomFrom(7));
   for (let i = 1; i < lane.length; i++) for (let t = 0; t <= 1; t += 0.02) {
     const [x, z] = [0, 1].map((k) => lane[i - 1][k] + (lane[i][k] - lane[i - 1][k]) * t);
     assert.ok(!hits(x, z, 0.42), `blocked at ${x.toFixed(0)},${z.toFixed(0)}`);

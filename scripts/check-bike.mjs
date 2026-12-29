@@ -36,7 +36,8 @@ async function openBike(name, options) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && /shader|WebGL|THREE/i.test(m.text()) && errors.push(m.text().slice(0, 300)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
+  page.on('response', (r) => r.status() >= 400 && errors.push(`HTTP ${r.status()} ${r.url()}`));
   await page.goto(`${BASE}bike?lang=en${HASH}`);
   await page.waitForFunction(() => window.__porto?.bike?.active && window.__porto.ready, null, { timeout: LOAD_MS });
   return { page, context, finish: async () => {
@@ -96,6 +97,13 @@ async function desktopControls() {
   ok(!off.active && off.walking && /walk/.test(off.hash), 'desktop: E gets off, the walk goes on');
   await page.keyboard.press('KeyE');
   ok((await read(page)).active, 'desktop: E gets back on');
+  const farJump = await page.evaluate(() => {
+    const { walk, bike, project } = window.__porto;
+    const sea = project(41.15, -8.69);
+    return { boavista: bike.rideFrom({ lat: 41.159, lon: -8.633, headingDeg: 280, street: 'Avenida da Boavista' }), bridge: bike.rideFrom({ lat: 41.141949, lon: -8.610069, headingDeg: 166.8, exact: true }), sea: walk.teleport(sea.x, sea.z), seaIs: walk.what(sea.x, sea.z) };
+  });
+  ok(farJump.boavista && farJump.bridge, 'desktop: the bridge start works from the far side of the city');
+  ok(!farJump.sea && farJump.seaIs === 'water', 'desktop: the sea is water');
   await page.keyboard.press('Escape');
   const map = await read(page);
   ok(!map.active && !map.walking && await page.evaluate(() => !document.body.classList.contains('is-bike')), 'desktop: Esc returns to the map');
@@ -113,6 +121,7 @@ async function phoneControls() {
   const s = await read(page);
   await page.mouse.up();
   ok(s.kmh > 5, `phone: the stick pedals (${s.kmh.toFixed(0)} km/h)`);
+  for (const q of ['.bike-where', '.bike-speed', '.bike-bell', '.walk-stick']) ok(await page.locator(q).isVisible(), `phone: ${q} is on screen`);
   const hits = await page.evaluate(() => {
     const boxes = ['.bike-where', '.hud-toast', '.walk-place', '.bike-speed', '.bike-bell', '.hud-act', '.walk-stick'].map((q) => [q, document.querySelector(q)]).filter(([, e]) => e?.offsetParent !== null && e?.getClientRects().length).map(([q, e]) => [q, e.getBoundingClientRect()]);
     return boxes.flatMap(([a, r], i) => boxes.slice(i + 1).filter(([, o]) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom).map(([b]) => `${a} over ${b}`));

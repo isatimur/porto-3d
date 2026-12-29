@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Batch, randomFrom, rgb, shade } from './batch.js';
 import { buildHouses, buildSkyline, inside } from './houses.js';
-import { buildBoats, buildQuay, buildWall, furnish, furnishUpper, leavesMesh, onQuay, RIDE_AREA, WATER_Y } from './quay.js';
+import { buildBoats, dressQuay, leavesMesh, onQuay, QUAY_SEED, RIDE_AREA, WATER_Y } from './quay.js';
 import { farMaterial, landMaterial, waterMaterial } from './materials.js';
 import { buildSlope, createSlope, slopeMeshes, UPPER_AREA } from './slope.js';
 import { Kit } from '../models/kit.js';
@@ -135,7 +135,7 @@ async function placeProps(scene, props) {
 export async function buildWorld(scene, materials, onStep) {
   const street = await (await fetch(`${BASE}street/ribeira.json`)).json();
   onStep(0.45);
-  const random = randomFrom(41);
+  const random = randomFrom(QUAY_SEED);
   const detail = new Batch();
   const distance = (b) => {
     const x = middle(b.p, 0);
@@ -145,12 +145,9 @@ export async function buildWorld(scene, materials, onStep) {
   };
   const houses = buildHouses(detail, street.near, { onTerrace, distance });
   onStep(0.6);
-  buildWall(detail, random);
-  buildQuay(detail, random);
   const slope = createSlope(street.slope);
   buildSlope(detail, slope);
-  const { props, leaves, solids } = furnish(detail, random);
-  furnishUpper(detail, { leaves, solids, heightAt: slope.heightAt }, random);
+  const { props, leaves, solids } = dressQuay(detail, slope.heightAt, random);
   props.barrel.push(...buildBoats(detail, random));
   scene.add(...detail.meshes(materials));
   scene.add(leavesMesh(leaves, materials.leaf));

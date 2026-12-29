@@ -26,9 +26,9 @@ const PLACES = [
   { id: 'ponte', name: { en: 'Below the bridge', pt: 'Junto à ponte', ru: 'У моста Луиша I' }, x: 141, z: -27, heading: 104 },
 ];
 const TEXT = {
-  en: { street: 'Cais da Ribeira', square: 'Praça da Ribeira', city: 'Porto', go: 'Pedal', steer: 'Steer', stop: 'Brake', bell: 'Bell', places: 'Places', city3d: 'Whole city', failed: 'This device could not start the 3D view.' },
-  pt: { street: 'Cais da Ribeira', square: 'Praça da Ribeira', city: 'Porto', go: 'Pedalar', steer: 'Virar', stop: 'Travar', bell: 'Campainha', places: 'Lugares', city3d: 'Cidade toda', failed: 'Este dispositivo não conseguiu abrir a vista 3D.' },
-  ru: { street: 'Cais da Ribeira', square: 'Praça da Ribeira', city: 'Порту', go: 'Крутить', steer: 'Руль', stop: 'Тормоз', bell: 'Звонок', places: 'Места', city3d: 'Весь город', failed: 'На этом устройстве 3D не запустилось.' },
+  en: { title: 'Ribeira by bike', street: 'Cais da Ribeira', square: 'Praça da Ribeira', city: 'Porto', go: 'Pedal', steer: 'Steer', stop: 'Brake', bell: 'Bell', places: 'Places', city3d: 'Whole city', failed: 'This device could not start the 3D view.' },
+  pt: { title: 'Ribeira de bicicleta', street: 'Cais da Ribeira', square: 'Praça da Ribeira', city: 'Porto', go: 'Pedalar', steer: 'Virar', stop: 'Travar', bell: 'Campainha', places: 'Lugares', city3d: 'Cidade toda', failed: 'Este dispositivo não conseguiu abrir a vista 3D.' },
+  ru: { title: 'Рибейра на велосипеде', street: 'Cais da Ribeira', square: 'Praça da Ribeira', city: 'Порту', go: 'Крутить', steer: 'Руль', stop: 'Тормоз', bell: 'Звонок', places: 'Места', city3d: 'Весь город', failed: 'На этом устройстве 3D не запустилось.' },
 };
 
 const query = new URLSearchParams(location.search);
@@ -40,6 +40,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function dress() {
   document.documentElement.lang = language;
+  document.title = `${words.title} · Porto 3D`;
   for (const node of document.querySelectorAll('[data-text]')) node.textContent = words[node.dataset.text];
 }
 
