@@ -302,8 +302,10 @@ const exposure = (e, others) => {
   return { covered: Math.min(...samples.map((t) => top(t, PROBE))), crowded: samples.some((t) => top(t, WINDOW_GAP) > -Infinity) };
 };
 
+const FOOTING = 4;
+
 export function buildHouses(batch, near, { onTerrace, distance }) {
-  const all = near.map((b) => ({ ...b, ring: outline(b.p), top: (onTerrace(b) || b.y < 1.5 ? 0 : b.y) + b.h }));
+  const all = near.map((b) => ({ ...b, ring: outline(b.p), top: b.t ?? (onTerrace(b) || b.y < 1.5 ? 0 : b.y) + b.h }));
   for (const b of all) {
     const random = randomFrom(b.id * 7919 + 13);
     const style = styleOf(b, random);
@@ -318,6 +320,7 @@ export function buildHouses(batch, near, { onTerrace, distance }) {
       const height = b.top - base;
       if (covered >= b.top - 0.3) continue;
       const free = covered === -Infinity;
+      if (free && !onTerrace(b)) batch.face('granite', f, 0, e.length, -FOOTING, 0.02, 0, GRANITE);
       if (free && !crowded && e.length > 2.1 && height > 2.4) {
         facade(batch, f, e.length, height, style, random, { fine: !far, ground: true, dense: onTerrace(b) });
         if (!far) eaveTiles(batch, f, e.length, height);

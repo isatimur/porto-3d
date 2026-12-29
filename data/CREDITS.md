@@ -41,7 +41,8 @@ resized and simplified by `scripts/fetch-street-assets.mjs`:
 - Sky: `kloofendal_48d_partly_cloudy_puresky`
 
 The houses, trees, river and streets in `public/street/ribeira.json` come from
-OpenStreetMap (ODbL) and the ground from the DGT LiDAR model (CC BY 4.0).
+OpenStreetMap (ODbL). The ground and the house heights come from the DGT LiDAR
+models (MDT and MDS, 50 cm, CC BY 4.0), changed: resampled and averaged.
 House colours and balconies follow Diego Delso's photographs, looked at only,
 none shipped: Wikimedia Commons, `Cais da Ribeira, Oporto, Portugal,
 2012-05-09, DD 03, 06, 07, 08, 09, 19, 20, 21, 28.JPG`, CC BY-SA 3.0.

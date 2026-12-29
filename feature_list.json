@@ -1060,9 +1060,10 @@
       ],
       "evidence": [
         "2026-12-24: check-street all passed: 60 fps while riding (p50 16.7 ms, p95 17-18 ms at 1440x810 on an M1 Max), 18.1 MB download, ready in 2.5-3.4 s from a local server",
-        "2026-12-24: SMOKE_PORT=5647 VERIFY_PERF=0 npm run verify: 17 passed, 0 failed; the soft perf step was left out because it hangs on this machine, with the untouched code too"
+        "2026-12-24: SMOKE_PORT=5647 VERIFY_PERF=0 npm run verify: 17 passed, 0 failed; the soft perf step was left out because it hangs on this machine, with the untouched code too",
+        "2026-12-29, after the LiDAR ground and house heights: four steered rides of four from the square up the ramp to the bridge, no stop, p50 16.7 ms, p95 17.3-17.4 ms; check-street all passed; unit tests cover the ramp, the retaining wall, the lane and the measured heights"
       ],
-      "notes": "Not linked from the main app. The phone was emulated on a Mac; no real phone tested. About 8.7 M triangles per frame with shadows and about 760 MB of GPU memory on desktop: weak computers are untested. House fronts follow photos from 2012; heights come from OSM, not LiDAR. The walkers are the cartoon characters of walk mode."
+      "notes": "Not linked from the main app. The phone was emulated on a Mac; no real phone tested. About 8.7 M triangles per frame with shadows and about 760 MB of GPU memory on desktop: weak computers are untested. House fronts follow photos from 2012. House heights are DGT LiDAR for 176 of the 179 houses beside the street (data/terrain-notes.md); roof shapes are not measured. The walkers are the cartoon characters of walk mode."
     }
   ]
 }

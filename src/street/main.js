@@ -7,6 +7,8 @@ import { createControls } from './controls.js';
 import { loadMaterials } from './materials.js';
 import { createPeople } from './people.js';
 import { EDGE_LINE, RIDE_AREA, WALL_LINE } from './quay.js';
+import { inside } from './houses.js';
+import { UPPER_AREA } from './slope.js';
 import { createSound } from './sound.js';
 import { addSky, addSun, createPacer, createPicture, createRenderer } from './view.js';
 import { buildWorld } from './world.js';
@@ -14,13 +16,14 @@ import { buildWorld } from './world.js';
 const EYE = { up: 1.72, back: 0.08 };
 const LOOK_DOWN = -0.17;
 const RADIUS = 0.42;
+const WHEELBASE = 1.1;
 const FULL_CHARGE_KM = 40;
 const BATTERY_AT_START = 0.92;
 const PLACES = [
   { id: 'arcos', name: { en: 'The arches', pt: 'Os arcos', ru: 'Аркады' }, x: -62, z: 11.4, heading: 81.6 },
   { id: 'praca', name: { en: 'Praça da Ribeira', pt: 'Praça da Ribeira', ru: 'Площадь Рибейра' }, x: -104, z: 15, heading: 68 },
   { id: 'azulejo', name: { en: 'Azulejo houses', pt: 'Casas de azulejo', ru: 'Дома в азулежу' }, x: 26, z: -1.5, heading: 282 },
-  { id: 'ponte', name: { en: 'Below the bridge', pt: 'Junto à ponte', ru: 'У моста Луиша I' }, x: 88, z: -11.5, heading: 82 },
+  { id: 'ponte', name: { en: 'Below the bridge', pt: 'Junto à ponte', ru: 'У моста Луиша I' }, x: 141, z: -27, heading: 104 },
 ];
 const TEXT = {
   en: { street: 'Cais da Ribeira', square: 'Praça da Ribeira', city: 'Porto', go: 'Pedal', steer: 'Steer', stop: 'Brake', bell: 'Bell', places: 'Places', city3d: 'Whole city', failed: 'This device could not start the 3D view.' },
@@ -59,10 +62,12 @@ function createMap(canvas) {
     g.translate(h, h);
     g.rotate(-heading);
     g.translate(-x * k, -z * k);
-    g.beginPath();
-    RIDE_AREA.forEach(([px, pz], i) => (i ? g.lineTo(px * k, pz * k) : g.moveTo(px * k, pz * k)));
     g.fillStyle = '#4a5a63';
-    g.fill();
+    for (const area of [RIDE_AREA, UPPER_AREA]) {
+      g.beginPath();
+      area.forEach(([px, pz], i) => (i ? g.lineTo(px * k, pz * k) : g.moveTo(px * k, pz * k)));
+      g.fill();
+    }
     line(EDGE_LINE, '#7fb4d6', 5, false);
     line(WALL_LINE, '#e9dcc0', 5, false);
     g.setTransform(1, 0, 0, 1, h, h);
@@ -112,10 +117,10 @@ async function start() {
   };
   const controls = createControls(canvas, { onBell: () => sound.bell(), onPlaces: () => showPlaces() });
   const drawMap = createMap(el('map'));
-  const ride = { x: 0, z: 0, heading: 0, rolled: 0, bike: createBikeState(), bob: 0 };
+  const ride = { x: 0, y: 0, z: 0, grade: 0, heading: 0, rolled: 0, bike: createBikeState(), bob: 0 };
 
   function go(place) {
-    Object.assign(ride, { x: place.x, z: place.z, heading: THREE.MathUtils.degToRad(place.heading), bike: createBikeState() });
+    Object.assign(ride, { x: place.x, y: world.heightAt(place.x, place.z), z: place.z, grade: 0, heading: THREE.MathUtils.degToRad(place.heading), bike: createBikeState() });
     Object.assign(controls.look, { yaw: 0, pitch: 0 });
     showPlaces(false);
   }
@@ -133,7 +138,14 @@ async function start() {
 
   function move(dt) {
     const input = controls.read(dt, Math.abs(ride.bike.speed) > 0.6);
-    ride.bike = stepBike(ride.bike, { ...input, grade: 0 }, dt);
+    const [ahead, across] = [Math.sin(ride.heading) * WHEELBASE / 2, -Math.cos(ride.heading) * WHEELBASE / 2];
+    const isUpper = inside(UPPER_AREA, ride.x, ride.z);
+    const front = world.heightAt(ride.x + ahead, ride.z + across, isUpper);
+    const rear = world.heightAt(ride.x - ahead, ride.z - across, isUpper);
+    const settle = Math.min(1, dt * 9);
+    ride.grade += ((front - rear) / WHEELBASE - ride.grade) * settle;
+    ride.y += ((front + rear) / 2 - ride.y) * Math.min(1, dt * 14);
+    ride.bike = stepBike(ride.bike, { ...input, grade: ride.grade }, dt);
     ride.heading += ride.bike.yawRate * dt;
     const step = ride.bike.speed * dt;
     const [dx, dz] = [Math.sin(ride.heading) * step, -Math.cos(ride.heading) * step];
@@ -155,13 +167,14 @@ async function start() {
     const { speed, steer, lean } = ride.bike;
     ride.bob += Math.abs(speed) * dt;
     const rattle = calm ? 0 : Math.min(1, Math.abs(speed) / 7) * (Math.sin(ride.bob * 5.1) * 0.004 + Math.sin(ride.bob * 13.7) * 0.0022);
-    bike.root.position.set(ride.x, 0, ride.z);
-    bike.pose({ heading: ride.heading, slope: 0, steer, lean, rolledM: ride.rolled });
+    bike.root.position.set(ride.x, ride.y, ride.z);
+    const pitch = Math.atan(ride.grade);
+    bike.pose({ heading: ride.heading, slope: pitch, steer, lean, rolledM: ride.rolled });
     const kmh = Math.round(Math.abs(speed) * 3.6);
-    bike.show(kmh, 0, Math.max(0.1, BATTERY_AT_START - Math.abs(ride.rolled) / 1000 / FULL_CHARGE_KM));
+    bike.show(kmh, Math.round(ride.grade * 100), Math.max(0.1, BATTERY_AT_START - Math.abs(ride.rolled) / 1000 / FULL_CHARGE_KM));
     const side = Math.sin(lean) * 1.1;
-    camera.position.set(ride.x + Math.cos(ride.heading) * side - Math.sin(ride.heading) * EYE.back, EYE.up + rattle, ride.z + Math.sin(ride.heading) * side + Math.cos(ride.heading) * EYE.back);
-    camera.rotation.set(LOOK_DOWN - controls.look.pitch, -ride.heading - controls.look.yaw, calm ? 0 : -lean * 0.4, 'YXZ');
+    camera.position.set(ride.x + Math.cos(ride.heading) * side - Math.sin(ride.heading) * EYE.back, ride.y + EYE.up + rattle, ride.z + Math.sin(ride.heading) * side + Math.cos(ride.heading) * EYE.back);
+    camera.rotation.set(LOOK_DOWN + pitch - controls.look.pitch, -ride.heading - controls.look.yaw, calm ? 0 : -lean * 0.4, 'YXZ');
     el('speed').textContent = kmh;
     el('street').textContent = ride.x < -88 ? words.square : words.street;
     drawMap(ride.x, ride.z, ride.heading);

@@ -70,6 +70,19 @@ merge again after it.
 - Reference heights in the table above are not surveyed. LiDAR gives 67 m at the Jardim do Morro and about 81 m at
   the Serra do Pilar, not 85 and 100.
 
+## LiDAR on the Ribeira street page (2026-12-29)
+
+`/ribeira` uses the same two ground tiles at 1 m near the bridge, and the surface tiles `MDS-50cm-159464-07-2025` and
+`MDS-50cm-160464-07-2025` for the height of 2,916 houses (176 of the 179 beside the street):
+
+    python3 scripts/street-lidar.py data/buildings.json data/street-lidar.json MDT-*.tif MDS-*.tif
+    node scripts/build-street-data.mjs
+
+- The wall top of a house is the 30th percentile of the roof points inside its outline, 0.9 m clear of the party walls.
+- The quay, the arched wall and the retaining walls are still modelled by hand. The ground within 2.5 m of a
+  retaining wall takes the height from 2.5 m further in, because a 1 m grid cannot hold a vertical wall.
+- The download links of the DGT catalogue expire after 24 hours. Ask the catalogue item for a new one.
+
 ## Blend
 
 Inside the fine bbox minus 360 m the height is the fine grid; across the outer 360 m it eases (smoothstep) into

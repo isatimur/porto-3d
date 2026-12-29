@@ -7,10 +7,10 @@ const PARAPET = 0.95;
 const STONE = rgb('#e2dccf');
 const IRON = rgb('#22282b');
 
-export const WALL_LINE = [[-84.2, 2.9], [-66.6, 2.9], [-66.6, -0.4], [-10.4, -3.7], [100.2, -25.8], [121, -30]];
-export const EDGE_LINE = [[-172, 39], [-90, 30.5], [-55.2, 25], [-54.8, 17.3], [-10.4, 10.6], [51.6, 1.8], [87.7, -4.8], [116.2, -5.9], [134, -10], [150, -24]];
-const GROUND = [...EDGE_LINE, [150, -80], [122, -80], [122, -34], [100.2, -30], [-10.4, -9], [-84.2, -3], [-88, -75], [-172, -75]];
-export const RIDE_AREA = [[-168, 37], [-90, 28.8], [-56.4, 23.4], [-56, 16], [-10.4, 9], [51.6, 0.2], [87.7, -6.4], [116.2, -7.6], [121, -9], [121, -28.4], [100.2, -24.6], [-10.4, -2.5], [-65.4, 0.8], [-65.4, 4.2], [-85.4, 4.2], [-90, -70], [-168, -70]];
+export const WALL_LINE = [[-84.2, 2.9], [-66.6, 2.9], [-66.6, -0.4], [-10.4, -3.7], [71, -20]];
+export const EDGE_LINE = [[-172, 39], [-90, 30.5], [-55.2, 25], [-54.8, 17.3], [-10.4, 10.6], [51.6, 1.8], [87.7, -4.8], [106, -6], [118, -5], [133, 3], [144, 3.4]];
+const GROUND = [...EDGE_LINE, [144, -10], [136, -25], [71, -28], [-10.4, -9], [-84.2, -3], [-88, -75], [-172, -75]];
+export const RIDE_AREA = [[-168, 37], [-90, 28.8], [-56.4, 23.4], [-56, 16], [-10.4, 9], [51.6, 0.2], [87.7, -6.4], [106, -7.5], [117.6, -6.6], [132.5, 1.4], [139, 1.6], [139, -9.2], [112, -9.2], [111.5, -18], [71, -9.8], [69, -18.4], [-10.4, -2.5], [-65.4, 0.8], [-65.4, 4.2], [-85.4, 4.2], [-90, -70], [-168, -70]];
 export const onQuay = (x, z) => inside(GROUND, x, z);
 
 const frameOf = ([ax, az], [bx, bz], y = 0) => {
@@ -30,7 +30,7 @@ export function wallPoint(s, out) {
   }
   return null;
 }
-export const WALL_LENGTH = 190;
+export const WALL_LENGTH = 139;
 
 export function edgePoint(s, back) {
   let left = s;
@@ -151,7 +151,8 @@ export function buildWall(batch, random) {
   batch.box('ashlar', f, 0, length, 0, TERRACE + PARAPET, -0.45, 0, STONE, 'bd');
   wallRun(batch, WALL_LINE[2], WALL_LINE[3], random, ['P', 'S', 'B', 'S', 'P', 'B']);
   wallRun(batch, WALL_LINE[3], WALL_LINE[4], random, ['B', 'P', 'S', 'B', 'S']);
-  wallRun(batch, WALL_LINE[4], WALL_LINE[5], random, ['S', 'B', 'S']);
+  const east = frameOf([71.4, -29], [71.4, -20]);
+  for (const f of [east.f, new Frame(71, 0, -20, 0, -1)]) batch.face('ashlar', f, 0, east.length, 0, TERRACE + PARAPET, 0, STONE);
   const west = frameOf([-84.2, -14], WALL_LINE[0]);
   batch.box('ashlar', west.f, 0, west.length, 0, TERRACE + PARAPET, -0.45, 0, STONE, 'bd');
 }
@@ -225,7 +226,7 @@ function parasol(batch, f, color, random) {
   batch.lathe('granite', x, y, z, [[0.32, 0], [0.32, 0.09], [0.06, 0.12]], shade(GRANITE, 0.5), 12);
 }
 
-const roundPlanter = (batch, { x, z }) => batch.lathe('granite', x, 0, z, [[0.42, 0], [0.62, 0.12], [0.66, 0.62], [0.6, 0.66], [0.54, 0.62], [0, 0.58]], shade(GRANITE, 0.72), 20);
+const roundPlanter = (batch, { x, y = 0, z }) => batch.lathe('granite', x, y, z, [[0.42, 0], [0.62, 0.12], [0.66, 0.62], [0.6, 0.66], [0.54, 0.62], [0, 0.58]], shade(GRANITE, 0.72), 20);
 
 function leafCloud(list, x, y, z, r, count, colors, random, size = 0.09) {
   for (let i = 0; i < count; i++) {
@@ -277,6 +278,42 @@ function tree(batch, leaves, x, z, random, r = 3.6) {
   leafCloud(leaves, x, 5, z, r * 0.62, 1300, GREENS.map((c) => shade(c, 0.45)), random, 0.26);
 }
 
+const UPPER = {
+  lamps: [[80, -14.4], [100, -18.4], [122, -22.8], [143, -31.2], [160, -27.2], [180, -28.4], [196, -31]],
+  benches: [[148, -19.4, 0.1], [156, -20.6, 0.1], [163, -20, 0.1]],
+  planters: [[143.5, -17.5], [152, -24], [160, -22.6]],
+  bollards: [[141, -40.4], [147, -41], [153, -39.6], [159, -38.6], [165, -38.2], [171, -37.8]],
+  rail: [[177.5, -21.6], [188, -24.6], [201, -27.4]],
+};
+
+export function furnishUpper(batch, { leaves, solids, heightAt }, random) {
+  const frameAt = (x, z, angle = 0) => new Frame(x, heightAt(x, z), z, Math.cos(angle), Math.sin(angle));
+  for (const [x, z] of UPPER.lamps) {
+    lampPost(batch, frameAt(x, z, Math.PI / 2));
+    solids.push({ x, z, r: 0.25 });
+  }
+  for (const [x, z, angle] of UPPER.benches) {
+    const f = frameAt(x, z, angle);
+    bench(batch, f);
+    for (const u of [-0.8, 0, 0.8]) solids.push({ x: x + f.ux * u, z: z + f.uz * u, r: 0.5 });
+  }
+  for (const [x, z] of UPPER.planters) {
+    const f = frameAt(x, z);
+    roundPlanter(batch, { x, y: f.y, z, f });
+    leafCloud(leaves, x, f.y + 1.15, z, 0.62, 900, GREENS, random, 0.085);
+    solids.push({ x, z, r: 0.75 });
+  }
+  for (const [x, z] of UPPER.bollards) {
+    bollard(batch, frameAt(x, z));
+    solids.push({ x, z, r: 0.45 });
+  }
+  for (let i = 1; i < UPPER.rail.length; i++) {
+    const [[ax, az], [bx, bz]] = [UPPER.rail[i - 1], UPPER.rail[i]];
+    const { f, length } = frameOf([ax, az], [bx, bz], heightAt(ax, az));
+    railing(batch, f, 0, length, 0, 0, IRON, { height: 1.05, returns: false, dense: false });
+  }
+}
+
 export function furnish(batch, random) {
   const props = { table: [], chair: [], plant: [], barrel: [], board: [], lifebuoy: [], lantern: [] };
   const leaves = [];
@@ -291,7 +328,8 @@ export function furnish(batch, random) {
   const spot = (p, turn = 0) => ({ x: p.x, y: 0, z: p.z, yaw: p.yaw + turn });
 
   const cream = rgb('#f1ead9');
-  for (let s = 6; s < 172; s += 3.35) {
+  const terraceEnd = WALL_LENGTH - 29;
+  for (let s = 6; s < terraceEnd; s += 3.35) {
     if (Math.abs(s - 62) < 2.5 || Math.abs(s - 118) < 2.5 || random() < 0.08) continue;
     const row = wallPoint(s, 3.4);
     const white = Math.floor(s / 24) % 3 === 1 ? rgb('#f7f5ef') : cream;
@@ -310,17 +348,17 @@ export function furnish(batch, random) {
       }
     }
   }
-  for (let s = 9; s < 172; s += 13 + random() * 6) {
+  for (let s = 9; s < terraceEnd; s += 13 + random() * 6) {
     const p = wallPoint(s, 5.9);
     props.board.push(spot(p, random() * 0.6 - 0.3));
     solid(p.x, p.z, 0.4);
   }
-  for (let s = 4; s < 178; s += 9 + random() * 5) {
+  for (let s = 4; s < WALL_LENGTH - 4; s += 9 + random() * 5) {
     const p = wallPoint(s, 0.75);
     (random() < 0.45 ? props.barrel : props.plant).push(spot(p, random() * 6));
     solid(p.x, p.z, 0.5);
   }
-  for (let s = 12; s < 180; s += 22) props.lantern.push({ ...spot(wallPoint(s, 0.06)), y: 3.7 });
+  for (let s = 12; s < WALL_LENGTH; s += 22) props.lantern.push({ ...spot(wallPoint(s, 0.06)), y: 3.7 });
 
   for (let s = 5; s < 168; s += 9.5) {
     const p = edgePoint(s, 4.4);

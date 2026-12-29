@@ -16,6 +16,8 @@ const FAR_M = 850;
 const STREET = { x0: -110, x1: 175 };
 const TERRAIN_STEP = 12;
 const RIVER_BED = -12;
+const LOWEST_HOUSE_M = 2.5;
+const UNDER_PATCH_M = 8;
 const TREES = 2600;
 
 function inside(p, x, z) {
@@ -48,6 +50,20 @@ function groundAt(x, z) {
   return low * (1 - r + r0) + high * (r - r0) - QUAY_M;
 }
 
+const lidar = read('street-lidar.json');
+
+function patchAt(x, z) {
+  const { x0, z0, step, cols, rows, heights: patch } = lidar.ground;
+  const c = Math.round((x - x0) / step);
+  const r = Math.round((z - z0) / step);
+  return c < 0 || r < 0 || c >= cols || r >= rows ? null : patch[r * cols + c];
+}
+
+const inPatch = (x, z, margin) => {
+  const { x0, z0, step, cols, rows } = lidar.ground;
+  return x >= x0 + margin && z >= z0 + margin && x <= x0 + (cols - 1) * step - margin && z <= z0 + (rows - 1) * step - margin;
+};
+
 const chance = (seed) => {
   const v = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
@@ -68,9 +84,12 @@ read('buildings.json').buildings.forEach((b, id) => {
   if (distance > FAR_M || id === 5181 || id === 10348 || id === 10349 || id === 10350) return;
   const guessed = b.h === DEFAULT_HEIGHT || !b.h;
   const h = guessed ? FLOOR_M * (3 + Math.floor(chance(id) * 3)) : b.h;
-  const base = round(Math.min(...p.map((q) => groundAt(...q))));
-  const item = { id, p, h: round(h), y: base };
-  if (guessed) item.g = 1;
+  const base = round(Math.min(...p.map((q) => patchAt(...q) ?? groundAt(...q))));
+  const top = lidar.eaves[id];
+  const measured = top !== undefined && top - base >= LOWEST_HOUSE_M;
+  const item = { id, p, h: measured ? round(top - base) : round(h), y: base };
+  if (measured) item.t = top;
+  else if (guessed) item.g = 1;
   (distance < NEAR_M && mid[1] < 60 ? near : far).push(item);
 });
 
@@ -82,7 +101,8 @@ const inRiver = (x, z) => rivers.some((ring) => inside(ring, x, z));
 const heights = [];
 for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
   const [x, z] = [box.x0 + c * TERRAIN_STEP, box.z0 + r * TERRAIN_STEP];
-  heights.push(inRiver(x, z) ? RIVER_BED : Math.max(-2.4, round(groundAt(x, z))));
+  const under = inPatch(x, z, TERRAIN_STEP) ? UNDER_PATCH_M : 0;
+  heights.push(inRiver(x, z) ? RIVER_BED : round(Math.max(-2.4, groundAt(x, z)) - under));
 }
 
 const rings = [...near, ...far].map((b) => b.p);
@@ -94,7 +114,8 @@ for (let i = 0; trees.length < TREES && i < TREES * 30; i++) {
   const steep = Math.hypot(groundAt(x + 9, z) - y, groundAt(x, z + 9) - y) / 9;
   if (y < 2 || inRiver(x, z) || chance(i * 5.3) > 0.03 + steep * 1.3) continue;
   if (streetDistance([x, z]) < 34 || rings.some((ring) => inside(ring, x, z))) continue;
-  trees.push([x, round(y), z, round(2.4 + chance(i * 9.1) * 2.6)]);
+  if (inPatch(x, z, 0) && patchAt(x, z) < 9) continue;
+  trees.push([x, round(patchAt(x, z) ?? y), z, round(2.4 + chance(i * 9.1) * 2.6)]);
 }
 
 const street = {
@@ -103,6 +124,10 @@ const street = {
   far,
   trees,
   terrain: { x0: box.x0, z0: box.z0, step: TERRAIN_STEP, cols, rows, heights },
+  slope: { ...lidar.ground, heights: lidar.ground.heights.map((h, i) => {
+    const { x0, z0, step, cols: across } = lidar.ground;
+    return inRiver(x0 + (i % across) * step, z0 + Math.floor(i / across) * step) ? RIVER_BED : h;
+  }) },
 };
 const out = join(ROOT, 'public/street/ribeira.json');
 writeFileSync(out, JSON.stringify(street));

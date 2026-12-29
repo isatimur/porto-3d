@@ -4,8 +4,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Batch, randomFrom, rgb, shade } from './batch.js';
 import { buildHouses, buildSkyline, inside } from './houses.js';
-import { buildBoats, buildQuay, buildWall, furnish, leavesMesh, onQuay, RIDE_AREA, WATER_Y } from './quay.js';
+import { buildBoats, buildQuay, buildWall, furnish, furnishUpper, leavesMesh, onQuay, RIDE_AREA, WATER_Y } from './quay.js';
 import { farMaterial, landMaterial, waterMaterial } from './materials.js';
+import { buildSlope, createSlope, slopeMeshes, UPPER_AREA } from './slope.js';
 import { Kit } from '../models/kit.js';
 import bridges from '../models/porto/ponte-luis-i.js';
 
@@ -20,7 +21,7 @@ const middle = (p, k) => p.reduce((s, q) => s + q[k], 0) / p.length;
 
 function onTerrace(b) {
   const x = middle(b.p, 0);
-  if (x < -86.5 || x > 121) return false;
+  if (x < -86.5 || x > 71) return false;
   const gap = frontLine(x) - Math.max(...b.p.map((q) => q[1]));
   return gap < 9.5 && gap > -3;
 }
@@ -146,7 +147,10 @@ export async function buildWorld(scene, materials, onStep) {
   onStep(0.6);
   buildWall(detail, random);
   buildQuay(detail, random);
+  const slope = createSlope(street.slope);
+  buildSlope(detail, slope);
   const { props, leaves, solids } = furnish(detail, random);
+  furnishUpper(detail, { leaves, solids, heightAt: slope.heightAt }, random);
   props.barrel.push(...buildBoats(detail, random));
   scene.add(...detail.meshes(materials));
   scene.add(leavesMesh(leaves, materials.leaf));
@@ -156,7 +160,7 @@ export async function buildWorld(scene, materials, onStep) {
   buildSkyline(skyline, street.far);
   scene.add(...skyline.meshes({ far: farMaterial() }));
   scene.add(hillTrees(street.trees, materials.leaf, random));
-  scene.add(terrainMesh(street.terrain));
+  scene.add(terrainMesh(street.terrain), ...slopeMeshes(slope, materials.setts, landMaterial()));
   scene.add(bridgeMesh(materials.bridge, street.terrain));
   const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), waterMaterial());
   water.position.y = WATER_Y;
@@ -168,8 +172,8 @@ export async function buildWorld(scene, materials, onStep) {
   onStep(0.9);
 
   const rings = houses.filter((h) => !onTerrace(h)).map((h) => h.ring);
-  const blocked = (x, z, r = 0.35) => !inside(RIDE_AREA, x, z)
+  const blocked = (x, z, r = 0.35) => !(inside(RIDE_AREA, x, z) || inside(UPPER_AREA, x, z))
     || solids.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < (s.r + r) ** 2)
     || rings.some((ring) => inside(ring, x, z));
-  return { blocked, solids };
+  return { blocked, solids, heightAt: slope.rideHeight };
 }
