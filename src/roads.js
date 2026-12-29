@@ -565,8 +565,9 @@ export function buildRoads(roads, project, heightAt, { waterRibbon = true, lite 
   ORDER.forEach((kind, k) => {
     const T = surf[kind];
     if (!T.idx.length) return;
-    const rm = T.pat
-      ? calcadaMaterial({ polygonOffsetUnits: -3 - k, roughness: 0.92, lite })
+    const paved = kind !== 'rail' && !lite;
+    const rm = T.pat || paved
+      ? calcadaMaterial({ polygonOffsetUnits: -3 - k, roughness: 0.92, lite, road: paved })
       : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 - k });
     materials.push(rm);
     const mesh = new THREE.Mesh(geometryOf(T), rm);

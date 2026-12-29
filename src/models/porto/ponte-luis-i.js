@@ -36,6 +36,8 @@ const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const axisY = (u) => parabola(u, HALF, SPRING_Y, RISE);
 const depthAt = (u) => 3.0 + 3.4 * (u / HALF) ** 2; // crescent: deep at the springings
 const ribV = (u) => 5.0 + 1.4 * (u / HALF) ** 2; // the ribs lean in toward the crown
+const LOWER_CLEARANCE = 4.5;
+const blocksLowerDeck = (y0, y1) => Math.max(y0, y1) > LOWER_Y - 0.6 && Math.min(y0, y1) < LOWER_Y + LOWER_CLEARANCE;
 
 function builder(k, site) {
   const F = bridgeFrame(site, 410);
@@ -79,9 +81,10 @@ function builder(k, site) {
     const v = ribV(u);
     const yb = axisY(u) - depthAt(u) / 2 + 0.3;
     const yt = axisY(u) + depthAt(u) / 2 - 0.3;
-    rod(k, [u, yb, -v], [u, yb, v], 0.5, 0.4, IRON_C, { emit: LAMP(0.2) });
-    rod(k, [u, yt, -v], [u, yt, v], 0.5, 0.4, IRON_C, { emit: LAMP(0.2) });
-    if (prev) {
+    for (const y of [yb, yt]) {
+      if (!blocksLowerDeck(y, y)) rod(k, [u, y, -v], [u, y, v], 0.5, 0.4, IRON_C, { emit: LAMP(0.2) });
+    }
+    if (prev && !blocksLowerDeck(prev.yb, yb)) {
       rod(k, [prev.u, prev.yb, -prev.v], [u, yb, v], 0.34, 0.3, IRON_C);
       rod(k, [prev.u, prev.yb, prev.v], [u, yb, -v], 0.34, 0.3, IRON_C);
     }
@@ -226,6 +229,7 @@ function builder(k, site) {
     for (const f of [0.02, 0.5, 1]) {
       const y = base + 0.4 + (GIRDER_BOT - base - 0.4) * f;
       const w = bw + (tw - bw) * f;
+      if (t.onArch && blocksLowerDeck(y, y)) continue;
       for (const l of [-1, 1]) rod(k, [ut + l * w, y, -upW], [ut + l * w, y, upW], 0.45, 0.4, IRON_C);
     }
   }

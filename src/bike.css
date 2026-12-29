@@ -1,0 +1,33 @@
+.bike-hud { position: fixed; inset: 0; z-index: 29; pointer-events: none; color: #fff; text-shadow: 0 1px 3px rgba(8, 14, 20, 0.85), 0 0 14px rgba(8, 14, 20, 0.45); }
+.bike-hud[hidden] { display: none; }
+.bike-where { position: absolute; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; max-width: min(46vw, 420px); }
+.bike-dial { width: 96px; height: 96px; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); }
+.bike-street { margin: 0; display: grid; gap: 3px; min-width: 0; }
+.bike-street strong { font: 700 18px/1.2 var(--sans); }
+.bike-street span { font: 500 14px/1.3 var(--sans); }
+.bike-speed { position: absolute; right: calc(20px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); margin: 0; font: 600 15px/1 var(--sans); text-align: right; font-variant-numeric: tabular-nums; }
+.bike-speed strong { font: 700 42px/1 var(--sans); }
+.bike-grade { display: block; min-height: 18px; margin-top: 6px; color: #9be3b8; }
+.bike-grade.is-up { color: #ffc857; }
+
+#hud .bike-bell, .bike-bell { pointer-events: auto; width: var(--tap, 44px); height: var(--tap, 44px); padding: 0; display: grid; place-items: center; color: var(--text); background: var(--glass-strong); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+#hud .bike-bell[hidden] { display: none; }
+.bike-bell svg { width: 22px; height: 22px; }
+body.is-bike .walk-view { display: none !important; }
+body.is-bike #hud .hud-slot[data-slot='br'] { margin-bottom: 78px; }
+body.is-bike #hud .walk-stick { opacity: 0.75; }
+body.is-bike #hud .hud-slot[data-slot='bc'] { grid-area: tc; align-self: start; justify-content: center; }
+
+.bike-starts { display: grid; gap: 8px; }
+.bike-starts[hidden] { display: none; }
+#hud-sheets .bike-starts button { display: grid; gap: 3px; width: 100%; padding: 12px 14px; text-align: left; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+#hud-sheets .bike-starts strong { font: 700 15px/1.25 var(--sans); }
+#hud-sheets .bike-starts span { font: 400 13px/1.35 var(--sans); color: var(--text-2); }
+
+@media (any-pointer: coarse) {
+  .bike-where { top: calc(136px + env(safe-area-inset-top, 0px)); bottom: auto; align-items: flex-start; max-width: 74vw; }
+  .bike-dial { width: 72px; height: 72px; }
+  .bike-street { padding-top: 6px; }
+  .bike-street strong { font-size: 16px; }
+  .bike-street span { font-size: 13px; }
+}

@@ -21,6 +21,17 @@ export const messages = {
   'Вернуться к карте':['Voltar ao mapa', 'Back to the map'],
   'Не удалось загрузить историю': ['Não foi possível carregar a história', 'The story could not be loaded'],
   // walk mode (walk.js): the street at eye level
+  'Велосипед': ['Bicicleta', 'Bike'],
+  'По городу на велосипеде': ['Pedalar pelas ruas do Porto', 'Ride a bike through the streets'],
+  'На велосипед': ['Pedalar', 'Ride a bike'],
+  'Сойти': ['Sair da bicicleta', 'Get off'],
+  'Точки старта': ['Pontos de partida', 'Start points'],
+  'Откуда поедем?': ['De onde partimos?', 'Where shall we start?'],
+  'Звонок': ['Campainha', 'Bell'],
+  'рядом:': ['perto de', 'near'],
+  'Стик — ехать и рулить, проведите по экрану — смотреть': ['Manípulo para pedalar e virar, deslize para olhar', 'Stick to ride and steer, drag to look'],
+  'W — педали, A и D — руль, S — тормоз, Shift — спринт, M — точки старта': ['W para pedalar, A e D para virar, S para travar, Shift para acelerar, M para os pontos de partida', 'W to pedal, A and D to steer, S to brake, Shift to sprint, M for start points'],
+  'Не удалось загрузить велосипед': ['Não foi possível carregar a bicicleta', 'The bike could not load'],
   'Пешком': ['A pé', 'Walk'],
   'Прогулка по улицам на уровне глаз': ['Passeio pelas ruas, à altura dos olhos', 'Walk the streets at eye level'],
   'Наверх': ['Subir', 'Go up'],
@@ -238,6 +249,7 @@ export const messages = {
   'Лети по подсказке к осколку, собирай искры по пути. Панно из шести плиток — цель.': ['Voa pela pista até ao fragmento e apanha as faíscas pelo caminho. O painel de seis azulejos é a meta.', 'Fly by the clue to the shard and catch sparks along the way. The six-tile panel is the goal.'],
   // the phone map screen (src/phone-v2.js)
   'Навигация': ['Navegação', 'Navigation'], 'Источники данных и лицензии': ['Fontes e licenças dos dados', 'Data sources and licences'],
+  '© участники OpenStreetMap': ['© colaboradores do OpenStreetMap', '© OpenStreetMap contributors'],
   'Сегодня': ['Hoje', 'Today'], 'Учить': ['Aprender', 'Learn'], 'Офлайн': ['Offline', 'Offline'], 'Сохранено': ['Guardado', 'Saved'],
   // "Walk here" on the place card and the first-run guide (src/first-run.js).
   // pt-PT: tu form, a + infinitive, ecrã (not tela), rato (not mouse).

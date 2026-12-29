@@ -71,6 +71,7 @@ export default defineConfig({
   build: {
     assetsDir: 'static',
     chunkSizeWarningLimit: 1200,
+    rollupOptions: { input: { index: resolve(ROOT, 'index.html'), ribeira: resolve(ROOT, 'ribeira.html') } },
   },
   plugins: [copyRuntimeData()],
 });

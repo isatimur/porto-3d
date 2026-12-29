@@ -60,6 +60,19 @@
   "default_time": "sunset",
   "hud_default": true,
   "phone_default": true,
+  "terrain_credit": "LiDAR © DGT (CC BY 4.0)",
+  "bike_starts": [
+    {"id":"ponte-cima","name":"Ponte Luís I, tabuleiro superior","lat":41.141949,"lon":-8.610069,"headingDeg":166.8,"exact":true,"note":{"pt":"Da Sé para Gaia, bem acima do Douro","en":"From the Sé to Gaia, high above the Douro","ru":"От собора Се в Гайю, высоко над Дору"}},
+    {"id":"ponte-baixo","name":"Ponte Luís I, tabuleiro inferior","lat":41.140838,"lon":-8.609735,"headingDeg":166.8,"exact":true,"note":{"pt":"Da Ribeira para Gaia, junto à água","en":"From Ribeira to Gaia, close to the water","ru":"От Рибейры в Гайю, у самой воды"}},
+    {"id":"ribeira","name":"Cais da Ribeira","exact":true,"lat":41.140484,"lon":-8.6131,"headingDeg":90,"note":{"pt":"Plano, junto ao Douro, até à ponte Luís I","en":"Flat, along the Douro to the Luís I bridge","ru":"Ровно, вдоль Дору к мосту Луиша I"}},
+    {"id":"aliados","name":"Avenida dos Aliados","street":"Avenida dos Aliados","lat":41.1473,"lon":-8.6112,"headingDeg":0,"note":{"pt":"A subir, até à Câmara Municipal","en":"Uphill to the City Hall","ru":"В гору, к мэрии"}},
+    {"id":"clerigos","name":"Rua dos Clérigos","street":"Rua dos Clérigos","lat":41.14595,"lon":-8.6136,"headingDeg":90,"note":{"pt":"A descer, da torre para a Liberdade","en":"Downhill from the tower to Liberdade","ru":"Под гору, от башни к площади Либердаде"}},
+    {"id":"catarina","name":"Rua de Santa Catarina","lat":41.1475,"lon":-8.6066,"headingDeg":0,"note":{"pt":"Rua de lojas, cheia de gente","en":"The shopping street, full of people","ru":"Торговая улица, полная людей"}},
+    {"id":"restauracao","name":"Rua da Restauração","lat":41.1474,"lon":-8.6207,"headingDeg":265,"street":"Rua da Restauração","note":{"pt":"A grande descida para o rio","en":"The long descent to the river","ru":"Долгий спуск к реке"}},
+    {"id":"gaia","name":"Cais de Gaia","lat":41.1378,"lon":-8.613,"headingDeg":80,"note":{"pt":"As caves e a vista para a Ribeira","en":"The port cellars and the view of Ribeira","ru":"Портвейные погреба и вид на Рибейру"}},
+    {"id":"boavista","name":"Avenida da Boavista","street":"Avenida da Boavista","lat":41.159,"lon":-8.633,"headingDeg":280,"note":{"pt":"Larga e reta, em direção ao mar","en":"Wide and straight, towards the sea","ru":"Широкая и прямая, к морю"}},
+    {"id":"foz","name":"Avenida do Brasil","lat":41.1535,"lon":-8.6785,"headingDeg":0,"note":{"pt":"Junto ao Atlântico, na Foz","en":"By the Atlantic, in Foz","ru":"У Атлантики, в Фоше"}}
+  ],
   "walk_start": { "lat": 41.14012, "lon": -8.6131, "headingDeg": 90, "note": "Cais da Ribeira, looking east along the quay to the Luís I bridge (src/main.js startMode('walk'), /play)" },
   "street_ground": { "s": 41.1362, "w": -8.6185, "n": 41.1462, "e": -8.6045, "step_m": 3, "note": "porto-041: the old centre where the ground follows the streets (src/street-ground.js) on a 3 m ground lattice (src/scene.js createGround): the Ribeira, the Barredo and the Sé hill, the Luís I bridge foot and the riverside east of it, São Bento, and the Gaia quay. Snapped to whole ground chunks." },
   "quay_terraces": [

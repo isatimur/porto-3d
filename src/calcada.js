@@ -69,6 +69,50 @@ vec3 calCalcada(vec2 p, vec3 pat) {
   return col;
 }`;
 
+const ROAD_DETAIL_GLSL = /* glsl */ `
+float rdHash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float rdNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(rdHash(i), rdHash(i + vec2(1.0, 0.0)), f.x), mix(rdHash(i + vec2(0.0, 1.0)), rdHash(i + 1.0), f.x), f.y);
+}
+vec3 rdAsphalt(vec3 base, vec2 p, float px) {
+  float fine = 1.0 - smoothstep(0.004, 0.02, px);
+  float mid = 1.0 - smoothstep(0.03, 0.14, px);
+  float chips = rdHash(floor(p * 110.0));
+  float patchy = rdNoise(p * 0.45) * 0.6 + rdNoise(p * 2.3) * 0.4;
+  float vein = abs(rdNoise(p * 0.8 + rdNoise(p * 5.0) * 0.45) - 0.5);
+  float crack = (1.0 - smoothstep(0.004, 0.012 + px * 0.6, vein)) * smoothstep(0.52, 0.66, rdNoise(p * 0.17 + 7.0));
+  vec3 c = base * (0.86 + 0.28 * patchy);
+  c *= 1.0 + (chips - 0.5) * 0.55 * fine;
+  c += vec3(0.05) * step(0.955, chips) * fine;
+  return c * (1.0 - 0.55 * crack * mid);
+}
+vec3 rdSetts(vec3 base, vec2 p, float px) {
+  float near = 1.0 - smoothstep(0.02, 0.07, px);
+  vec2 q = p / vec2(0.15, 0.115);
+  float row = floor(q.y);
+  q.x += rdHash(vec2(row, 3.0)) + 0.5 * mod(row, 2.0);
+  vec2 id = vec2(floor(q.x), row);
+  vec2 f = abs(fract(q) - 0.5) * 2.0;
+  float edge = max(f.x * 0.96, f.y);
+  float joint = smoothstep(0.76, 0.93, edge + (rdNoise(p * 60.0) - 0.5) * 0.1);
+  float tone = 0.78 + 0.44 * rdHash(id);
+  float worn = 0.9 + 0.2 * rdNoise(p * 38.0);
+  vec3 stone = base * tone * worn * (1.06 - 0.16 * edge);
+  vec3 c = mix(stone, base * 0.3, joint);
+  return mix(base * (0.88 + 0.16 * rdNoise(p * 0.7)), c, near);
+}
+vec3 rdRoad(vec3 base, vec2 p) {
+  float px = max(length(fwidth(p)), 1e-4);
+  float light = dot(base, vec3(0.333));
+  return light > 0.15 ? rdSetts(base, p, px) : rdAsphalt(base, p, px);
+}`;
+
 // The calçada maps are built once per quality tier and shared by every mesh
 // (one texture set, UV-tiled), so the sampled paving adds no per-street draw.
 const CAL_MAPS = {};
@@ -82,9 +126,9 @@ function calcadaMaps(lite) {
   return m;
 }
 
-export function calcadaMaterial({ polygonOffsetUnits = -2, roughness = 0.9, lite = false } = {}) {
+export function calcadaMaterial({ polygonOffsetUnits = -2, roughness = 0.9, lite = false, road = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits });
-  mat.customProgramCacheKey = () => `calcada:${lite ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `calcada:${lite ? 1 : 0}:${road && !lite ? 1 : 0}`;
   mat.onBeforeCompile = (sh) => {
     const maps = calcadaMaps(lite);
     sh.uniforms.tCalWaves = { value: maps.waves };
@@ -99,8 +143,8 @@ export function calcadaMaterial({ polygonOffsetUnits = -2, roughness = 0.9, lite
       .replace('#include <common>', '#include <common>\nattribute vec3 aPat;\nvarying vec3 vPat;\nvarying vec2 vCalW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat = aPat;\nvCalW = (modelMatrix * vec4(position, 1.0)).xz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPat;\nvarying vec2 vCalW;\n${CALCADA_GLSL}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nif (vPat.x > 0.5) diffuseColor.rgb = calCalcada(vCalW * ${(1 / S).toFixed(1)}, vPat);`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPat;\nvarying vec2 vCalW;\n${CALCADA_GLSL}${road && !lite ? ROAD_DETAIL_GLSL : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nif (vPat.x > 0.5) diffuseColor.rgb = calCalcada(vCalW * ${(1 / S).toFixed(1)}, vPat);${road && !lite ? `\nelse diffuseColor.rgb = rdRoad(diffuseColor.rgb, vCalW * ${(1 / S).toFixed(1)});` : ''}`)
       .replace(
         '#include <lights_physical_fragment>',
         `#include <lights_physical_fragment>

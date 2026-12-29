@@ -14,13 +14,15 @@ import { layoutFor, createToastQueue, pickAction, pickObjective, objectiveMore, 
 const SAVE_KEY = 'porto-hud-v1';
 const SLOTS = ['tl', 'tr', 'tc', 'rc', 'bl', 'br', 'bc'];
 // the mode each sheet opens in (spec 3.6); setMode closes the others
-const SHEET_MODES = { mission: 'walk', chat: 'walk', people: 'walk', place: 'walk', coder: 'walk', learn: 'walk', 'festa-card': 'walk', 'game-help': 'game', 'game-finale': 'game', 'game-clue': 'game' };
+const SHEET_MODES = { mission: 'walk', chat: 'walk', people: 'walk', place: 'walk', 'bike-starts': 'walk', coder: 'walk', learn: 'walk', 'festa-card': 'walk', 'game-help': 'game', 'game-finale': 'game', 'game-clue': 'game' };
 const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
 export const ICONS = {
   'mission-off': svg('<path d="M5 4h7v6h5l-5 6-5-6h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 20h16" stroke="currentColor" stroke-width="2"/>'),
   'mission-talk': svg('<path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
   'coder-chat': svg('<path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
   'mission-ride': svg('<circle cx="6" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 18h9l2-12h3M15 6h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+  'bike-ride': svg('<circle cx="6" cy="16" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="16" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 16l4-8h5l3 8M10 8l3 8H6M14 5h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  'bike-off': svg('<circle cx="12" cy="4.5" r="2.2" fill="currentColor"/><path d="M12 8l-2 6 3 2 1 5M10 14l-2 7M12 8l4 3 2 .5M11.5 9L8 11l-1 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
   'learn-look': svg('<circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
   // festas (play-mobile-v2 6.7): a medal on a ribbon, and a round stamp
   'festa-pick': svg('<path d="M8 3h8l-2 6h-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="15" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m12 12.5.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z" fill="currentColor"/>'),

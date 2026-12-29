@@ -80,6 +80,9 @@ if (LITE || perf.cfg.waterLite) {
 const PLAY = /^\/play\/?$/.test(location.pathname);
 if (PLAY && !/(^|[#&])walk(&|$)/.test(location.hash.slice(1))) history.replaceState(null, '', `${location.pathname}${location.search}#walk`);
 
+const BIKE = /^\/bike\/?$/.test(location.pathname);
+if (BIKE && !/(^|[#&])bike(&|$)/.test(location.hash.slice(1))) history.replaceState(null, '', `${location.pathname}${location.search}#bike&season=summer`);
+
 // Exposed for tests and debugging: renderer.info, ready flags, flight count.
 const debug = (window.__porto = { ready: false, flights: 0, dataStatus: null, play: PLAY });
 debug.tier = { ...TIER, dprCap: DPR.cap, mobile: MOBILE, reducedMotion };
@@ -606,6 +609,7 @@ async function start() {
   await nextFrame();
   const cityMasks = {
     outlines: outlines.filter(Boolean),
+    bridges: outlines.filter((outline, i) => outline && landmarks[i].id.startsWith('ponte-')),
     plans: fits.filter((f) => !f.fallback).map((f) => f.plan),
   };
   const city = LITE_SCENE
@@ -864,7 +868,7 @@ async function start() {
   // starts with the boot view, before the city is built.
   function makeIntro() {
     const param = new URLSearchParams(location.search).get('intro');
-    const deep = PLAY || /(^|[#&])((place|route|quest)=|(cinema|story|quest|walk)(&|$))/.test(location.hash);
+    const deep = PLAY || BIKE || /(^|[#&])((place|route|quest)=|(cinema|story|quest|walk|bike)(&|$))/.test(location.hash);
     let seen = false;
     try {
       seen = sessionStorage.getItem('porto-intro') === '1';
@@ -1057,6 +1061,8 @@ async function start() {
   let tour = null; // fly-along driver while it plays
   let cinema = null; // cinema and story modes, created further down
   let story = null;
+  let bike = null;
+  let bikeLoad = null;
   let walk = null; // walk mode: the street at eye height (walk.js, a lazy chunk)
   let walkLoad = null;
   let game = null; // the discovery game (game.js, a lazy chunk; from braga-3d)
@@ -1157,7 +1163,8 @@ async function start() {
   function currentHash() {
     const parts = [];
     // the history routes keep #quest=<id> (or #quest) while they run (a reload resumes)
-    if (walk?.active) parts.push('walk');
+    if (bike?.active) parts.push('bike');
+    else if (walk?.active) parts.push('walk');
     else if (game?.active) parts.push('game');
     else if (quest?.active) parts.push(quest.hash);
     else if (route) parts.push(`route=${route.route.id}`);
@@ -1187,6 +1194,7 @@ async function start() {
     // #cinema, #story and #quest open the guided modes
     if (q.has('cinema')) return void (cinema.active || startMode('cinema'));
     if (q.has('story')) return void (story.active || startMode('story'));
+    if (q.has('bike')) return void (bike?.active || (walk?.active ? getOnBike() : startMode('bike')));
     if (q.has('walk')) return void (walk?.active || startMode('walk'));
     if (q.has('game')) return void (game?.active || startMode('game'));
     walk?.stop(); // the link no longer says #walk (Back)
@@ -1640,7 +1648,7 @@ async function start() {
   const walkProfile = {
     saved: null,
     apply() {
-      if (WALK_LOD_OFF || this.saved) return;
+      if (WALK_LOD_OFF || LITE_SCENE || this.saved) return;
       this.saved = { far: camera.far, sky: atmosphere.sky.scale.x };
       const p = walkCamFollow();
       Object.assign(WALK_LOD, { on: true, x: p.x, z: p.z });
@@ -1728,8 +1736,9 @@ async function start() {
             mapLines(false);
             attachCrowdModels();
             // at a walk's pace a shadow map every other frame is not seen
-            atmosphere.setShadowEvery(2);
+            atmosphere.setShadowEvery?.(2);
             walkProfile.apply();
+            hud?.action.set({ id: 'bike-ride', label: t('На велосипед'), kbd: 'E', onPress: getOnBike });
           },
           onExit: () => {
             walkProfile.revert();
@@ -1737,7 +1746,7 @@ async function start() {
             if (hud) ui.setToastSink(null);
             hud?.setMode('map');
             mapLines(true);
-            atmosphere.setShadowEvery(1);
+            atmosphere.setShadowEvery?.(1);
             modeCtx.onExit();
           },
         });
@@ -1751,6 +1760,43 @@ async function start() {
         throw error;
       });
     return walkLoad;
+  }
+  function ensureBike() {
+    if (bike) return Promise.resolve(bike);
+    bikeLoad ??= Promise.all([ensureWalk(), import('./bike.js')])
+      .then(([, { createBike }]) => {
+        bike = createBike({
+          walk,
+          scene,
+          net: buildNetwork(roads, project, heightAt),
+          hud,
+          starts: CITY.bike_starts || [],
+          project,
+          reducedMotion,
+          onChange: () => setHash(currentHash()),
+        });
+        debug.bike = bike;
+        return bike;
+      })
+      .catch((error) => {
+        bikeLoad = null;
+        throw error;
+      });
+    return bikeLoad;
+  }
+  function getOnBike() {
+    return ensureBike().then((b) => b.ride()).catch(() => ui.toast(t('Не удалось загрузить велосипед'), 4000));
+  }
+  function startRide(walker, rider, arg) {
+    const overview = camera.position.distanceTo(rig.controls.target) > 250;
+    const first = !arg?.at && overview ? CITY.bike_starts?.[0] : null;
+    const at = arg?.at ?? (first ? project(first.lat, first.lon) : rig.controls.target);
+    const heading = first?.headingDeg == null ? (arg?.heading ?? null) : (first.headingDeg * Math.PI) / 180;
+    if (!walker.start(at, heading, true, false)) return false;
+    if (first) return rider.ride(heading) && rider.rideFrom(first);
+    const lane = rider.laneFor(at, heading);
+    if (lane) walker.teleport(lane.x, lane.z);
+    return rider.ride(lane?.heading ?? heading);
   }
   // The glowing road lines and the gold outlines of the places belong to the
   // map view; from the street they hang in the air
@@ -1768,6 +1814,14 @@ async function start() {
   walkBtn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8.6" cy="2.9" r="1.4" /><path d="M8.2 5.2 6.4 9l1.9 1.6.6 3.4M6.4 9l-1.5 4.9M8.2 5.2l2.4 1.9 1.6.3M7.6 6.3 5.4 7.2l-.6 1.9" /></svg><span class="mode-label">${t('Пешком')}</span>`;
   mountTool(walkBtn, 'modes', { closes: true });
   walkBtn.addEventListener('click', () => (walk?.active ? walk.stop() : startMode('walk')));
+  const bikeBtn = document.createElement('button');
+  bikeBtn.type = 'button';
+  bikeBtn.className = 'tool mode-btn';
+  bikeBtn.id = 'bike-toggle';
+  bikeBtn.title = t('По городу на велосипеде');
+  bikeBtn.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.8" cy="10.6" r="2.7" /><circle cx="12.2" cy="10.6" r="2.7" /><path d="M3.8 10.6 6.4 5.4h3.4l2.4 5.2M6.4 5.4l2 5.2H3.8M9.2 3.4h1.9" /></svg><span class="mode-label">${t('Велосипед')}</span>`;
+  mountTool(bikeBtn, 'modes', { closes: true });
+  bikeBtn.addEventListener('click', () => startMode('bike'));
   // The discovery game (game.js, from braga-3d): a drone's-eye hunt for six
   // shards, one over each landmark listed in data/game.json, in fog of war.
   // A lazy chunk, made on the first click or #game.
@@ -1846,7 +1900,7 @@ async function start() {
     search.close();
     flyKeys.reset();
     if (name !== 'quest') quest?.stop();
-    if (name !== 'walk') walk?.stop();
+    if (name !== 'walk' && name !== 'bike') walk?.stop();
     if (name !== 'game') game?.stop();
     if (name === 'game') {
       cinema.stop();
@@ -1861,6 +1915,22 @@ async function start() {
         .catch(() => {
           if (request !== modeRequest) return;
           ui.toast(t('Не удалось загрузить игру'), 4000);
+          setHash(currentHash());
+        });
+      return;
+    }
+    if (name === 'bike') {
+      cinema.stop();
+      story.stop();
+      Promise.all([ensureWalk(), ensureBike(), afterStreet()])
+        .then(([walker, rider]) => {
+          if (request !== modeRequest) return;
+          if (!startRide(walker, rider, arg)) ui.toast(t('Здесь нет улицы рядом. Выберите другое место.'), 4000);
+          setHash(currentHash());
+        })
+        .catch(() => {
+          if (request !== modeRequest) return;
+          ui.toast(t('Не удалось загрузить велосипед'), 4000);
           setHash(currentHash());
         });
       return;
@@ -2743,7 +2813,7 @@ async function start() {
     debug.ready = true;
     // first visit only: a short skippable guide, never before the scene is ready
     import('./first-run.js').then(({ initFirstRun }) => {
-      debug.firstRun = initFirstRun({ kiosk: false, play: PLAY, isReady: () => !intro?.active });
+      debug.firstRun = initFirstRun({ kiosk: false, play: PLAY || BIKE, isReady: () => !intro?.active });
     }).catch(() => {});
     // optional art-pack textures (roof tiles, calçada), after ready and off on P and S
     import('./art-pack.js').then((m) => m.startArtPack({ cls: perf.cls, renderer })).then((r) => (debug.artPack = r)).catch(() => {});

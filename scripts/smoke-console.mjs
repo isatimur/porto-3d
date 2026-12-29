@@ -85,6 +85,29 @@ try {
 }
 
 const problems = [];
+function watch(page, tag) {
+  page.on('console', (m) => {
+    const text = m.text();
+    if (m.type() === 'error' || /GL_INVALID|GL ERROR|WebGL.*(error|lost)/i.test(text)) problems.push(tag(`console.${m.type()}: ${text.slice(0, 240)}`));
+  });
+  page.on('pageerror', (e) => problems.push(tag(`pageerror: ${String(e).slice(0, 240)}`)));
+  page.on('response', (r) => {
+    if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) problems.push(tag(`HTTP ${r.status()} ${r.url()}`));
+  });
+}
+async function smokeRide(label, path, isReady) {
+  const page = await (await browser.newContext({ viewport: { width: 480, height: 300 } })).newPage();
+  const tag = (s) => `[${label}] ${s}`;
+  watch(page, tag);
+  await page.goto(url + path);
+  try {
+    await page.waitForFunction(isReady, null, { timeout: 120000 });
+    await page.waitForTimeout(3000);
+  } catch {
+    problems.push(tag('never got ready within 120 s'));
+  }
+  await page.close();
+}
 // Two passes: the default scene, and the lite scene (?quality=potato), where a
 // landmark is also selected so its detailed model is built and audited, and the
 // triangle budget of the lite scene (0.2 M) is checked.
@@ -92,14 +115,7 @@ const LITE_TRIS = 200000;
 for (const [label, query] of [['default', ''], ['lite scene', '?quality=potato']]) {
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
 const tag = (s) => (label === 'default' ? s : `[${label}] ${s}`);
-page.on('console', (m) => {
-  const text = m.text();
-  if (m.type() === 'error' || /GL_INVALID|GL ERROR|WebGL.*(error|lost)/i.test(text)) problems.push(tag(`console.${m.type()}: ${text.slice(0, 240)}`));
-});
-page.on('pageerror', (e) => problems.push(tag(`pageerror: ${String(e).slice(0, 240)}`)));
-page.on('response', (r) => {
-  if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) problems.push(tag(`HTTP ${r.status()} ${r.url()}`));
-});
+watch(page, tag);
 
 await page.goto(url + query);
 try {
@@ -156,6 +172,8 @@ const bad = await page.evaluate(() => {
 problems.push(...bad.slice(0, 20).map((b) => tag(`geometry: ${b}`)));
 await page.close();
 }
+await smokeRide('bike', 'bike?quality=potato#bike', () => window.__porto?.ready === true && window.__porto.bike?.active === true);
+await smokeRide('ribeira', 'ribeira.html?lite', () => document.body.classList.contains('ready'));
 
 await browser.close();
 stop();
